@@ -11,7 +11,7 @@ Versión 2.0 — Guía abierta de la comunidad (conversión de la versión 1.1 a
 
 Fecha: 28 de septiembre de 2026
 
-Licencia: [Elegir licencia del repositorio] — MIT para el código, las consultas KQL, las plantillas y los flujos; o Creative Commons Attribution 4.0 Internacional (CC BY 4.0) para el texto de la guía. Hasta que el repositorio fije una, se conservan ambas como opción.
+Licencia: MIT para el código, las consultas KQL, las plantillas y los flujos; o Creative Commons Attribution 4.0 Internacional (CC BY 4.0) para el texto de la guía. Hasta que el repositorio fije una, se conservan ambas como opción.
 
 *Nota de uso. Este documento se distribuye tal cual (as-is), sin garantías de ningún tipo. Su contenido es orientativo, es una contribución personal del autor a la comunidad y no representa una posición oficial ni un compromiso de Microsoft. Las capacidades descritas se identifican explícitamente como disponibilidad general (GA) o versión preliminar (preview) a la fecha de elaboración; las capacidades marcadas como preview pueden cambiar de comportamiento, de alcance o de modelo de licenciamiento sin previo aviso. Las cifras de precio y capacidad son indicativas públicas a la fecha y deben contrastarse con la página oficial de precios. Todas las consultas KQL, los prompts y los flujos deben validarse en cada entorno antes de usarse en producción.*
 
