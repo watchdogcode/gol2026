@@ -98,6 +98,28 @@ $MX = Resolve-DnsName -Name $domain -Type MX -ErrorAction SilentlyContinue
 
 # Domain Health Check variables
 $DHC = Invoke-SpfDkimDmarc -Name $domain
+function Get-DhcPropertyValue {
+    param(
+        [Parameter(Mandatory)]$InputObject,
+        [Parameter(Mandatory)][string]$PropertyName,
+        [string]$FallbackPropertyName
+    )
+
+    $property = $InputObject.PSObject.Properties[$PropertyName]
+    if ($null -ne $property -and $null -ne $property.Value -and -not [string]::IsNullOrWhiteSpace([string]$property.Value)) {
+        return $property.Value
+    }
+
+    if ($FallbackPropertyName) {
+        $fallbackProperty = $InputObject.PSObject.Properties[$FallbackPropertyName]
+        if ($null -ne $fallbackProperty -and $null -ne $fallbackProperty.Value -and -not [string]::IsNullOrWhiteSpace([string]$fallbackProperty.Value)) {
+            return $fallbackProperty.Value
+        }
+    }
+
+    return "Not available"
+}
+
 $DHCName = $DHC.Name
 $DHCSpfRecord = $DHC.SpfRecord
 $DHCSpfAdvisory = $DHC.SpfAdvisory
@@ -105,9 +127,12 @@ $DHCSPFRecordLength = $DHC.SPFRecordLength
 $DHCSPFRecordDnsLookupCount = $DHC.SPFRecordDnsLookupCount
 $DHCDmarcRecord = $DHC.DmarcRecord
 $DHCDmarcAdvisory = $DHC.DmarcAdvisory
-$DHCDkimRecord = $DHC.DkimRecord
-$DHCDkimSelector = $DHC.DkimSelector
-$DHCDkimAdvisory = $DHC.DkimAdvisory
+$DHCDkimSelector1 = Get-DhcPropertyValue -InputObject $DHC -PropertyName 'DkimSelector-1' -FallbackPropertyName 'DkimSelector'
+$DHCDkimRecord1 = Get-DhcPropertyValue -InputObject $DHC -PropertyName 'DkimRecord-1' -FallbackPropertyName 'DkimRecord'
+$DHCDkimAdvisory1 = Get-DhcPropertyValue -InputObject $DHC -PropertyName 'DkimAdvisory-1' -FallbackPropertyName 'DkimAdvisory'
+$DHCDkimSelector2 = Get-DhcPropertyValue -InputObject $DHC -PropertyName 'DkimSelector-2'
+$DHCDkimRecord2 = Get-DhcPropertyValue -InputObject $DHC -PropertyName 'DkimRecord-2'
+$DHCDkimAdvisory2 = Get-DhcPropertyValue -InputObject $DHC -PropertyName 'DkimAdvisory-2'
 $DHCMtaRecord = $DHC.MtaRecord
 $DHCMtaAdvisory = $DHC.MtaAdvisory 
 
@@ -427,10 +452,17 @@ $html = @"
             <!-- 3. DKIM DETAILS -->
             <div class="section-divider">&#128273; 3. DKIM Details for $DHCName</div>
             <span class="badge-advisory $dkSt text-white">$dkimAdv</span>
-            <div class="mb-2">
-                <strong>Selector:</strong> $DHCDkimSelector<br>
-                <strong>Dkim Record:</strong><code class="record-box" style="font-size:0.7rem;">$DHCDkimRecord</code>
-                <strong>Advisory:</strong> $DHCDkimAdvisory
+            <div class="mb-3">
+                <h5>DKIM Selector 1</h5>
+                <strong>Selector:</strong> $DHCDkimSelector1<br>
+                <strong>DKIM Record:</strong><code class="record-box" style="font-size:0.7rem;">$DHCDkimRecord1</code>
+                <strong>Advisory:</strong> $DHCDkimAdvisory1
+            </div>
+            <div class="mb-3">
+                <h5>DKIM Selector 2</h5>
+                <strong>Selector:</strong> $DHCDkimSelector2<br>
+                <strong>DKIM Record:</strong><code class="record-box" style="font-size:0.7rem;">$DHCDkimRecord2</code>
+                <strong>Advisory:</strong> $DHCDkimAdvisory2
             </div>
             $dkimTable
 
