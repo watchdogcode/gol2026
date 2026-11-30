@@ -1,0 +1,22 @@
+{
+  "SubscriptionId": "11111111-1111-1111-1111-111111111111",
+  "ResourceGroup": "rg-laps-produccion",
+  "Location": "eastus",
+  "KeyVaultName": "kv-laps-ejemplo",
+  "KeyVaultUri": "https://kv-laps-ejemplo.vault.azure.net/",
+  "TenantId": "22222222-2222-2222-2222-222222222222",
+  "AppId": "33333333-3333-3333-3333-333333333333",
+  "AppObjectId": "44444444-4444-4444-4444-444444444444",
+  "ServicePrincipalObjectId": "55555555-5555-5555-5555-555555555555",
+  "AuthMethod": "ServicePrincipalCertificate",
+  "CertThumbprint": "0123456789ABCDEF0123456789ABCDEF01234567",
+  "CertStoreLocation": "Cert:\\LocalMachine\\My",
+  "ADSearchBase": "OU=Equipos,DC=contoso,DC=com",
+  "LapsAttribute": "ms-Mcs-AdmPwd",
+  "SecretNamePrefix": "LAPS-",
+  "TaskRunAs": "CONTOSO\\svc-laps",
+  "TaskRunTime": "03:00",
+  "TaskName": "LAPS-Backup",
+  "TaskPath": "\\",
+  "CreatedAt": "2026-11-25T10:07:45-06:00"
+}
