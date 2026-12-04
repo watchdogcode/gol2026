@@ -139,6 +139,35 @@ Este procedimiento corresponde al escenario donde el Key Vault, el App Registrat
 
 **Es el flujo recomendado si su usuario no tiene permisos de administración o consulta en Azure.** No agregue `-ConfigureAzureResources`. Sí necesita ejecutar la configuración local como administrador de Windows.
 
+### Guía rápida: crear la tarea con recursos Azure ya preparados
+
+1. **Prepare el JSON con los datos reales.** Para autenticación con certificado, incluya:
+   - `TenantId`, `SubscriptionId`, `AppId` y `KeyVaultName`.
+   - `AuthMethod`: `"ServicePrincipalCertificate"`.
+   - `CertThumbprint`: huella del certificado ya asociado a la aplicación.
+   - `CertStoreLocation`: `"Cert:\\LocalMachine\\My"` en el JSON.
+   - `ADSearchBase`, `LapsAttribute` y `SecretNamePrefix`.
+
+   El certificado debe estar instalado en el servidor de respaldo, vigente y **con clave privada**.
+
+2. **Abra Windows PowerShell como administrador** y ejecute, ajustando las rutas:
+
+   ```powershell
+   powershell.exe -NoProfile -File "C:\LAPS\LAPS.ps1" -Mode Setup -ConfigFile "C:\LAPS\laps-backup-config.json"
+   ```
+
+   **No agregue `-ConfigureAzureResources` ni `-CreateSelfSignedCertificate`.** Este comando no solicita iniciar sesión en Azure con su usuario.
+
+3. **Configure la tarea en el asistente:**
+   - Responda `s` a configurar la tarea.
+   - Indique el nombre, por ejemplo `LAPS-Backup`; la carpeta existente, por ejemplo `\`; y la hora, por ejemplo `03:00`.
+   - Indique la cuenta AD: `DOMINIO\svc-laps` o `DOMINIO\gmsa-laps$`.
+   - Decida si desea ejecutar la prueba y confirme crear o actualizar la tarea.
+   - Introduzca la contraseña si es una cuenta normal; para gMSA no se solicita.
+   - Autorice los permisos locales si desea que el script conceda acceso a los archivos, al log y a la clave privada; de lo contrario, prepárelos manualmente.
+
+La prueba opcional ejecuta **un respaldo real con la cuenta de la tarea**. Esa cuenta necesita lectura LAPS en AD y acceso a la clave privada; la aplicación necesita permisos para escribir secretos en Key Vault. Responda `n` a la prueba si solo desea crear la tarea sin ejecutar el respaldo en ese momento.
+
 ### 5.1 Iniciar el asistente
 
 Prepare primero el JSON existente con los datos reales. Si aún no tiene uno, copie [laps-backup-config.example.json](./laps-backup-config.example.json) con otro nombre y edite la copia. No sobrescriba una configuración operativa con la plantilla.
