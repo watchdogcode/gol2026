@@ -26,7 +26,17 @@ El script:
 
 ### Modo Setup: instalación o reconfiguración
 
-Es un asistente interactivo que debe ejecutarse como administrador en el servidor que realizará los respaldos. Solicita los datos del entorno y confirma la creación o reutilización de recursos. Guarda la configuración y ofrece configurar la tarea programada.
+Es un asistente interactivo que debe ejecutarse como administrador en el servidor que realizará los respaldos. **Por defecto requiere un JSON existente con los recursos ya preparados:** no inicia sesión en Azure, no consulta ni modifica recursos, credenciales de aplicación o roles, y no prueba lectura LAPS con el instalador. Comprueba el certificado local cuando corresponde y ofrece configurar la tarea usando los datos del JSON.
+
+El aprovisionamiento anterior se conserva exclusivamente mediante `-ConfigureAzureResources`: requiere autenticación interactiva y permisos para consultar o administrar Azure y Entra ID.
+
+| Ejecución | Autenticación en Azure | Operaciones |
+|---|---|---|
+| `-Mode Setup` | No inicia sesión con el instalador | Lee el JSON y el certificado local; permite configurar la tarea |
+| `-Mode Setup -ConfigureAzureResources` | Interactiva con una cuenta autorizada | Consulta, crea o reutiliza recursos y configura credenciales y permisos, previa confirmación |
+| `-Mode Backup` | No interactiva con la identidad del JSON | Lee LAPS de AD y escribe secretos en el vault existente |
+
+**Que los recursos existan evita tener que aprovisionarlos, pero no elimina la autenticación del respaldo.** Esta se realiza mediante el certificado de la aplicación o la identidad administrada, no mediante la sesión Azure del instalador. La prueba opcional de la tarea también ejecuta esa autenticación.
 
 **Guardar el JSON o crear la tarea no demuestra que el respaldo funcione.** La comprobación final debe realizarse con la cuenta real de la tarea.
 
@@ -38,7 +48,7 @@ Es no interactivo: carga el JSON, autentica en Azure, consulta AD, escribe los s
 
 | Identidad | Función |
 |---|---|
-| Usuario que ejecuta Setup | Configuración local e instalación; administración de los recursos Azure y de la aplicación seleccionada |
+| Usuario que ejecuta Setup | Configuración local e instalación; solo administra Azure con `-ConfigureAzureResources` |
 | Cuenta de servicio AD de la tarea | Lectura de contraseñas LAPS en AD y acceso a los archivos locales |
 | Service Principal con certificado | Autenticación en Azure y escritura en Key Vault |
 
@@ -53,7 +63,7 @@ La cuenta de servicio AD **no es** el App Registration. La primera accede a AD; 
 - Acceso de red permitido por las reglas del vault; si utiliza un endpoint privado, el servidor debe tener conectividad y resolución DNS adecuadas.
 - Módulo `ActiveDirectory` de RSAT instalado previamente.
 - Módulos `Az.Accounts` y `Az.KeyVault` disponibles para la cuenta de ejecución.
-- Módulo `Az.Resources` adicional para Setup.
+- Módulo `Az.Resources` adicional solo para Setup con `-ConfigureAzureResources`.
 - Carpeta del script y carpeta de destino del JSON existentes.
 - Carpeta del Programador de tareas existente si no se utiliza la raíz `\`.
 
@@ -83,12 +93,15 @@ Setup no crea cuentas AD, no delega lectura de contraseñas LAPS y no modifica l
 ### Azure y Microsoft Entra ID
 
 - Tenant y suscripción existentes.
-- Permisos del instalador para consultar o administrar los recursos seleccionados, las credenciales de la aplicación y las asignaciones RBAC.
+- Setup local no requiere permisos Azure del instalador. Solo `-ConfigureAzureResources` requiere permisos para consultar o administrar recursos, credenciales de aplicación y asignaciones RBAC.
 - Key Vault con autorización **Azure RBAC**. El script no convierte un vault existente basado en políticas de acceso.
-- Service Principal autorizado mediante el rol **Key Vault Secrets Officer** en el vault, creado o reutilizado durante Setup.
-- Certificado local vigente con clave privada, asociado al App Registration; también puede crearse durante Setup.
+- Service Principal autorizado mediante el rol **Key Vault Secrets Officer** en el vault.
+- Para `ServicePrincipalCertificate`: certificado local vigente con clave privada, asociado previamente al App Registration.
+- Para `ManagedIdentity`: identidad administrada de sistema habilitada en la VM Azure y autorizada en el vault; no requiere aplicación ni certificado.
 
-La creación de un vault nuevo configura retención de eliminación temporal de 90 días y protección contra purga. Revise las implicaciones de esta protección antes de autorizar su creación.
+Setup local confía en los recursos indicados en el JSON y no comprueba su configuración remota. La autenticación y escritura se comprueban al ejecutar un respaldo real con la identidad configurada.
+
+Con `-ConfigureAzureResources` se pueden crear o reutilizar estos recursos. La creación de un vault configura retención de eliminación temporal de 90 días y protección contra purga.
 
 ## 4. Archivos y datos que debe preparar
 
@@ -96,7 +109,7 @@ La creación de un vault nuevo configura retención de eliminación temporal de 
 |---|---|
 | [LAPS.ps1](./LAPS.ps1) | Script de instalación y respaldo |
 | [laps-backup-config.example.json](./laps-backup-config.example.json) | Plantilla con datos ficticios; no es una configuración operativa |
-| `laps-backup-config.json` | Nombre predeterminado del JSON que genera Setup, junto al script |
+| `laps-backup-config.json` | JSON existente que consume Setup local; el aprovisionamiento puede generarlo |
 | `laps-backup.log` | Log acumulado, siempre junto al script |
 
 Proteja la carpeta frente a modificaciones no autorizadas. El JSON no contiene contraseñas, pero sí controla el destino y el ámbito del respaldo.
@@ -108,7 +121,7 @@ Antes de comenzar, tenga disponibles:
 | Tenant ID | GUID del tenant de Entra |
 | Subscription ID | GUID de la suscripción del vault |
 | Resource Group | `rg-laps-produccion` |
-| Región para recursos nuevos | `eastus` |
+| Región, como referencia; necesaria al aprovisionar recursos nuevos | `eastus` |
 | Key Vault | `kv-laps-ejemplo` |
 | Application (client) ID existente | GUID del App Registration |
 | OU base | `OU=Equipos,DC=contoso,DC=com` |
@@ -118,74 +131,77 @@ Antes de comenzar, tenga disponibles:
 | Cuenta AD | `CONTOSO\svc-laps` o `CONTOSO\gmsa-laps$` |
 | Tarea: nombre, carpeta y hora | `LAPS-Backup`, `\`, `03:00` |
 
-No confunda el **Application (client) ID**, el **Object ID de la aplicación** y el **Object ID del Service Principal**. Setup solicita el client ID para localizar una aplicación existente y obtiene los otros identificadores.
+No confunda el **Application (client) ID**, el **Object ID de la aplicación** y el **Object ID del Service Principal**. Setup local usa el client ID del JSON sin consultar Entra ID. Los Object ID son referencias y no son necesarios para configurar localmente la tarea.
 
 ## 5. Instalación con recursos existentes
 
 Este procedimiento corresponde al escenario donde el Key Vault, el App Registration y la cuenta de servicio AD ya están preparados.
 
+**Es el flujo recomendado si su usuario no tiene permisos de administración o consulta en Azure.** No agregue `-ConfigureAzureResources`. Sí necesita ejecutar la configuración local como administrador de Windows.
+
 ### 5.1 Iniciar el asistente
 
-Abra **Windows PowerShell como administrador** en el servidor de respaldo:
+Prepare primero el JSON existente con los datos reales. Si aún no tiene uno, copie [laps-backup-config.example.json](./laps-backup-config.example.json) con otro nombre y edite la copia. No sobrescriba una configuración operativa con la plantilla.
+
+Abra **Windows PowerShell como administrador** en el servidor de respaldo y ejecute:
 
 ```powershell
 powershell.exe -NoProfile -File "C:\temp\LAPS.ps1" -Mode Setup -ConfigFile "C:\temp\laps-backup-config.json"
 ```
 
-Las rutas de este manual corresponden a la ubicación actual. Si instala en otra carpeta, ajuste todas las rutas. No utilice `-NonInteractive` para Setup.
+Las rutas `C:\temp` de este manual son ejemplos; ajústelas a la carpeta donde instaló el script y guardó el JSON. No utilice `-NonInteractive` para Setup.
 
-También puede editar una copia del JSON de ejemplo y proporcionarla mediante `-ConfigFile`. Reemplace sus valores ficticios antes de usarla. No sobrescriba una configuración operativa con la plantilla.
+Con certificado, incluya `TenantId`, `AppId`, `CertThumbprint` y `CertStoreLocation`, además de los datos del respaldo. Setup utiliza el almacén del JSON, no el parámetro `-CertificateStoreLocation`. Con `AuthMethod="ManagedIdentity"` no requiere certificado y conserva ese método.
 
 ### 5.2 Responder las preguntas
 
 | Paso | Qué indicar o confirmar |
 |---|---|
-| Dependencias | Autorizar la instalación de módulos Az faltantes, si corresponde |
-| JSON existente | Confirmar su uso como valores iniciales cuando se solicite |
-| Tenant | Introducir el Tenant ID; completar el inicio de sesión por código de dispositivo |
-| Suscripción | Elegir el Subscription ID mostrado que corresponde al vault |
-| Datos del entorno | Introducir Resource Group, región, vault, OU, variante LAPS y prefijo |
-| Resource Group existente | Responder `s` para reutilizarlo |
-| Key Vault existente | Responder `s` para reutilizarlo; debe utilizar RBAC |
-| App Registration | Responder `s` a reutilizar e introducir el Application (client) ID |
-| Confirmación de aplicación | Verificar nombre, client ID y tenant antes de aceptar |
-| Service Principal | Reutilizar el encontrado o autorizar crearlo si falta en el tenant |
-| Certificado | Elegir `e` para uno existente o `c` para crear uno autofirmado |
-| Credencial en la aplicación | Reutilizar la existente o autorizar agregar el certificado sin eliminar otras credenciales |
-| Rol del vault | Reutilizar la asignación existente o autorizar crear Key Vault Secrets Officer |
-| Guardar JSON | Confirmar creación o actualización del archivo |
-| Comprobación AD | Revisar el resultado de la muestra realizada con el instalador |
+| JSON existente | Se carga directamente; no pregunta tenant, suscripción ni recursos |
+| Certificado local | Comprueba existencia, clave privada y vigencia; no consulta su registro en Entra ID |
+| Dependencias | Autorizar la instalación de módulos Az faltantes, si corresponde; no requiere `Az.Resources` |
 | Configurar tarea | Responder `s` y proporcionar nombre, carpeta existente, hora y cuenta de servicio |
 | Ejecutar prueba | Responder `s` cuando quiera realizar un respaldo real con la cuenta de la tarea |
 | Crear o actualizar tarea | Confirmar la operación sobre la tarea seleccionada |
 | Cuenta normal | Introducir su contraseña en el campo seguro cuando se solicite |
 | Permisos locales | Autorizar la lectura del script, JSON y clave privada, y la escritura del log; o prepararlos manualmente |
 
-Los valores entre corchetes son los predeterminados que se aceptan al presionar Enter. Las preguntas de creación de varios recursos tienen `n` como valor inicial: lea cada confirmación antes de continuar. Las respuestas inválidas se vuelven a solicitar.
+Los valores entre corchetes son los predeterminados que se aceptan al presionar Enter. Los datos `Task*` del JSON se ofrecen como valores iniciales. Al configurar la tarea se guardan esos datos; se conservan los identificadores de recursos y el método de autenticación.
 
-**Si un recurso que esperaba reutilizar aparece como inexistente, no autorice su creación sin comprobar nombre, tenant, suscripción y Resource Group.**
+Configurar o actualizar la tarea no inicia sesión en Azure. Responda `n` a la prueba si solo desea dejarla preparada. Si también rechaza configurar la tarea, el JSON no se reescribe y ninguna tarea se modifica.
 
-Si aparece una aplicación con el mismo nombre al intentar crear una nueva, el asistente muestra las coincidencias y solicita el client ID que debe reutilizarse.
+La prueba opcional ejecuta Backup con la identidad de la tarea, no con la cuenta Azure del instalador. La comprobación de gMSA, si corresponde, sí consulta AD para verificar que el host pueda utilizar esa cuenta; no prueba lectura de contraseñas LAPS con el instalador.
 
 ### 5.3 Consideraciones del certificado
 
 - Para la tarea de servicio, utilice `Cert:\LocalMachine\My`.
 - Un certificado existente debe estar vigente, tener clave privada y estar disponible en ese servidor.
 - Un archivo `.cer` por sí solo no contiene la clave privada necesaria para autenticarse.
-- Setup crea certificados autofirmados no exportables con vigencia de dos años.
+- Solo Setup con `-ConfigureAzureResources` crea o registra certificados nuevos.
 - Autorizar la ACL de la clave permite usarla a la cuenta indicada; no delega permisos de AD.
+- Setup local rechaza `-CreateSelfSignedCertificate`; para conservar un certificado existente, indique sus datos en el JSON y omita ese parámetro.
 
 Para seleccionar directamente la creación de un certificado nuevo:
 
 ```powershell
-powershell.exe -NoProfile -File "C:\temp\LAPS.ps1" -Mode Setup -ConfigFile "C:\temp\laps-backup-config.json" -CreateSelfSignedCertificate -CertificateSubject "CN=LAPS-Backup-Produccion"
+powershell.exe -NoProfile -File "C:\temp\LAPS.ps1" -Mode Setup -ConfigureAzureResources -ConfigFile "C:\temp\laps-backup-config.json" -CreateSelfSignedCertificate -CertificateSubject "CN=LAPS-Backup-Produccion"
 ```
 
 Este comando sigue siendo interactivo. **No lo use en cada reconfiguración si desea conservar el certificado existente**, porque selecciona la creación de uno nuevo.
 
+Para crear o administrar otros recursos con una cuenta autorizada:
+
+```powershell
+powershell.exe -NoProfile -File "C:\temp\LAPS.ps1" -Mode Setup -ConfigureAzureResources -ConfigFile "C:\temp\laps-backup-config.json"
+```
+
+Solo este flujo solicita inicio de sesión por código de dispositivo y confirma creación o reutilización de Resource Group, Key Vault, aplicación, Service Principal, credencial y rol RBAC.
+
 ### 5.4 Qué ocurre al cancelar
 
-Puede cancelar con `Ctrl+C` o rechazar una operación. Los cambios se aplican paso a paso: **no hay reversión automática** de recursos creados, certificados registrados o permisos asignados.
+Puede cancelar con `Ctrl+C` o rechazar una operación. En Setup local no se crean recursos Azure; los cambios al JSON, a la tarea o a los permisos locales ya aplicados no se revierten automáticamente.
+
+En el flujo con `-ConfigureAzureResources`, tampoco se revierten los recursos creados, certificados registrados o permisos Azure asignados.
 
 Si falla la creación o validación de la tarea, el JSON puede haber quedado guardado. Revise el log y el estado real de los recursos antes de repetir Setup.
 
@@ -193,12 +209,13 @@ Si falla la creación o validación de la tarea, el JSON puede haber quedado gua
 
 | Parámetro | Uso |
 |---|---|
-| `-Mode Setup` | Instalación o reconfiguración interactiva como administrador |
+| `-Mode Setup` | Configuración local como administrador con JSON existente, sin sesión Azure |
+| `-ConfigureAzureResources` | Solo Setup: habilita aprovisionamiento y autenticación interactiva Azure |
 | `-Mode Backup` | Respaldo no interactivo |
-| `-ConfigFile` | Ruta del JSON que Setup escribe y Backup lee |
-| `-CreateSelfSignedCertificate` | En Setup, selecciona crear un certificado nuevo |
-| `-CertificateSubject` | En Setup, valor inicial del Subject para un certificado nuevo |
-| `-CertificateStoreLocation` | En Setup, almacén del certificado; se guarda en el JSON |
+| `-ConfigFile` | JSON existente que Setup local y Backup leen; Setup local actualiza los datos de tarea y el aprovisionamiento puede generar el archivo |
+| `-CreateSelfSignedCertificate` | Con `-ConfigureAzureResources`, selecciona crear un certificado nuevo |
+| `-CertificateSubject` | Con aprovisionamiento, valor inicial del Subject para un certificado nuevo |
+| `-CertificateStoreLocation` | Con aprovisionamiento, almacén del certificado; Setup local usa el JSON |
 
 Sin `-ConfigFile`, se utiliza `laps-backup-config.json` junto al script, no en la carpeta actual de la consola. Backup utiliza los datos del certificado guardados en el JSON.
 
@@ -212,28 +229,45 @@ Get-Help "C:\temp\LAPS.ps1" -Full
 
 Use [laps-backup-config.example.json](./laps-backup-config.example.json) como referencia de estructura. En JSON, las barras invertidas se duplican: `"CONTOSO\\svc-laps"` representa `CONTOSO\svc-laps` y `"\\"` representa `\`.
 
+### Datos necesarios para Setup local
+
+| Grupo | Propiedades |
+|---|---|
+| Siempre obligatorias y no vacías | `SubscriptionId`, `KeyVaultName`, `AuthMethod`, `ADSearchBase`, `LapsAttribute`, `SecretNamePrefix` |
+| Adicionales con certificado | `TenantId`, `AppId`, `CertThumbprint`, `CertStoreLocation` |
+| Opciones de tarea | `TaskName`, `TaskPath`, `TaskRunTime`, `TaskRunAs` |
+| Referencias que no se consultan en Azure durante Setup local | `ResourceGroup`, `Location`, `KeyVaultUri`, `AppObjectId`, `ServicePrincipalObjectId`, `CreatedAt` |
+
+`LapsAttribute` debe ser `ms-Mcs-AdmPwd` o `msLAPS-Password`. El prefijo solo admite letras ASCII, números y guiones.
+
+Si faltan propiedades `Task*`, Setup ofrece `LAPS-Backup`, `\` y `03:00` para nombre, carpeta y hora; la cuenta debe proporcionarse. Los recursos y el ámbito del respaldo se editan directamente en el JSON: Setup local no los solicita ni descubre sus identificadores.
+
+### Referencia de propiedades
+
 | Propiedad | Significado |
 |---|---|
 | `SubscriptionId`, `TenantId` | Contexto de Azure y Entra |
-| `ResourceGroup`, `Location` | Referencias de los recursos, utilizadas también por Setup |
+| `ResourceGroup`, `Location` | Referencias de recursos; el aprovisionamiento las utiliza como valores iniciales |
 | `KeyVaultName` | Nombre del vault utilizado por Backup |
 | `KeyVaultUri` | URI registrada como referencia; Backup dirige las escrituras mediante `KeyVaultName` |
 | `AppId` | Application (client) ID utilizado para autenticar |
-| `AppObjectId`, `ServicePrincipalObjectId` | Identificadores obtenidos durante Setup |
+| `AppObjectId`, `ServicePrincipalObjectId` | Referencias obtenidas durante el aprovisionamiento; Setup local no las consulta |
 | `AuthMethod` | Método de autenticación de Azure |
 | `CertThumbprint`, `CertStoreLocation` | Certificado local utilizado por Backup |
 | `ADSearchBase` | DN de la OU o base de búsqueda |
 | `LapsAttribute` | Variante de contraseña LAPS seleccionada |
 | `SecretNamePrefix` | Prefijo del secreto, por defecto `LAPS-` |
 | `TaskRunAs`, `TaskRunTime`, `TaskName`, `TaskPath` | Valores ofrecidos para configurar la tarea en Setup |
-| `CreatedAt` | Marca de tiempo escrita al generar la configuración en Setup |
+| `CreatedAt` | Marca de tiempo escrita al generar la configuración mediante aprovisionamiento |
 
 **Editar las propiedades `Task*` no modifica una tarea ya registrada.** Repita Setup y confirme su actualización. Tampoco basta con cambiar `KeyVaultUri` para cambiar el destino del respaldo.
 
-Setup configura `AuthMethod` como `ServicePrincipalCertificate`. Backup admite además:
+Setup local conserva `AuthMethod`. El aprovisionamiento con `-ConfigureAzureResources` lo configura como `ServicePrincipalCertificate`. Backup admite además:
 
-- `ManagedIdentity`: identidad administrada de sistema de una VM Azure, habilitada y autorizada previamente en el vault. Requiere ajuste manual del JSON y conectividad hacia AD. Si repite Setup, revise el método, pues vuelve a configurar certificado.
+- `ManagedIdentity`: identidad administrada de sistema de una VM Azure, habilitada y autorizada previamente en el vault. Requiere ajuste manual del JSON y conectividad hacia AD. Setup local conserva este método.
 - `ServicePrincipal`: compatibilidad heredada con el secreto `LapsBackupSPSecret` mediante SecretManagement cuando no hay un thumbprint configurado. No es el flujo preparado por Setup ni el recomendado para una instalación nueva.
+
+Setup local acepta `ServicePrincipal` solo si incluye los datos de un certificado existente; las configuraciones heredadas sin certificado siguen disponibles en Backup.
 
 No agregue contraseñas ni claves privadas al JSON.
 
@@ -321,7 +355,7 @@ Actualizar una tarea existente reemplaza su definición con estos ajustes. No se
 
 ### Cambiar horario, cuenta o rutas
 
-Repita el comando de Setup con el mismo JSON, seleccione recursos existentes y el certificado actual. Confirme la actualización de la tarea.
+Repita el comando de Setup con el mismo JSON. No necesita iniciar sesión en Azure. Confirme la actualización de la tarea.
 
 Si mueve el script, ajuste también los permisos y la acción de la tarea. El log se escribirá junto a la nueva ubicación del script.
 
@@ -332,7 +366,7 @@ Actualice las credenciales de la tarea mediante Setup o el procedimiento aprobad
 ### Renovar certificado o migrar de servidor
 
 1. Planifique la renovación antes de la fecha de vencimiento.
-2. Ejecute Setup en el servidor de respaldo y seleccione la aplicación existente.
+2. Con una cuenta autorizada, ejecute Setup con `-ConfigureAzureResources` en el servidor de respaldo y seleccione la aplicación existente; alternativamente solicite al administrador preparar el certificado y actualice sus datos en el JSON.
 3. Cree o seleccione el certificado nuevo y autorice su asociación a la aplicación.
 4. Actualice el JSON y el acceso de la cuenta de la tarea a la nueva clave privada.
 5. Valide un respaldo real con esa cuenta.
@@ -354,7 +388,9 @@ Los certificados creados por Setup no son exportables. Para otro servidor, cree 
 |---|---|
 | Falta `ActiveDirectory` | Instalar RSAT adecuado al sistema antes de Setup |
 | Módulos disponibles para el administrador, no para la tarea | Revisar instalación AllUsers en Windows PowerShell y acceso de la cuenta |
-| Configuración no encontrada | Usar la ruta correcta en `-ConfigFile`; comprobar la acción de la tarea |
+| Configuración no encontrada | Setup local no genera un JSON inicial: preparar una copia de la plantilla con datos reales y revisar `-ConfigFile` y la acción de la tarea |
+| Setup local requiere una propiedad del certificado | Completar `TenantId`, `AppId`, `CertThumbprint` y `CertStoreLocation` en el JSON; con identidad administrada usar `AuthMethod="ManagedIdentity"` |
+| Se solicita `-ConfigureAzureResources` al crear certificado | Para usar el certificado ya preparado, omitir `-CreateSelfSignedCertificate`; no habilitar aprovisionamiento con una cuenta sin permisos |
 | La plantilla muestra datos incorrectos | Sustituir todos los valores ficticios; no ejecutar Backup con el ejemplo sin adaptar |
 | El tenant no coincide con la suscripción | Revisar Tenant ID y Subscription ID; seleccionar el tenant correcto |
 | Key Vault existente sin RBAC | Seleccionar un vault compatible; no cambiar su modelo de permisos sin analizar otras aplicaciones |
@@ -363,7 +399,8 @@ Los certificados creados por Setup no son exportables. Para otro servidor, cree 
 | Certificado vencido o aún no válido | Revisar vigencia, reloj del servidor y procedimiento de renovación |
 | El certificado existe, pero falla la autenticación | Revisar asociación a la aplicación, tenant, client ID y lectura de la clave privada por la cuenta de ejecución |
 | Error 403 al escribir secretos | Revisar RBAC y alcance, propagación de permisos, firewall, conectividad privada y sesión utilizada |
-| Advertencia de lectura LAPS en Setup | La muestra usa al instalador, no la cuenta AD de la tarea; comprobar con la identidad real |
+| Setup solicita sesión Azure o permisos de recursos | Omitir `-ConfigureAzureResources` y proporcionar un JSON completo de recursos existentes |
+| Advertencia de lectura LAPS en aprovisionamiento | La muestra usa al instalador, no la cuenta AD de la tarea; Setup local omite esa consulta |
 | Cero contraseñas respaldadas | Revisar OU, equipos habilitados, variante LAPS, disponibilidad de los atributos y permisos confidenciales |
 | Muchos equipos omitidos | Revisar cuáles carecen de valor visible; un atributo vacío no demuestra permiso de lectura |
 | Error de atributo AD inexistente | Comprobar el esquema y que `LapsAttribute` corresponda a la implementación |
@@ -384,7 +421,7 @@ Conserve el mensaje exacto, la hora, la identidad de ejecución y el resultado d
 - [ ] gMSA validada en el host, si aplica.
 - [ ] Módulos disponibles para la cuenta de servicio.
 - [ ] Key Vault con RBAC y conectividad desde el servidor.
-- [ ] Certificado vigente, asociado a la aplicación y con clave privada accesible.
+- [ ] Certificado vigente, asociado a la aplicación y con clave privada accesible; o identidad administrada autorizada, si aplica.
 - [ ] JSON con datos reales y ruta correcta en la tarea.
 - [ ] Tarea registrada con nombre, carpeta, horario e identidad correctos.
 - [ ] Prueba real completada; omitidos y errores revisados.

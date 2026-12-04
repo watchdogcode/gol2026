@@ -6,8 +6,11 @@
 
 .DESCRIPTION
     Este script tiene dos modos de operación:
-      1. SETUP    : Asistente interactivo, ejecutado como administrador en el servidor
-                    de respaldo. Solicita tenant, suscripción, OU, variante LAPS y prefijo
+      1. SETUP    : Por defecto, usa un JSON existente para configurar localmente la tarea,
+                    sin iniciar sesión, consultar ni modificar recursos de Azure.
+                    Requiere recursos y credenciales preparados previamente.
+                    Con ConfigureAzureResources, ejecuta el asistente de aprovisionamiento
+                    como administrador en el servidor de respaldo. Solicita tenant, suscripción, OU, variante LAPS y prefijo
                     de secretos. Confirma la creación o reutilización de Resource Group,
                     Key Vault con RBAC, App Registration, Service Principal, certificado
                     y asignación del rol Key Vault Secrets Officer.
@@ -24,26 +27,34 @@
     Windows LAPS cifrado (msLAPS-EncryptedPassword) no está soportado.
 
 .PARAMETER Mode
-    Obligatorio. "Setup" inicia la instalación o reconfiguración interactiva.
+    Obligatorio. "Setup" configura localmente usando el JSON existente.
     "Backup" ejecuta el respaldo sin solicitar datos al usuario.
 
+.PARAMETER ConfigureAzureResources
+    Solo Setup. Habilita explícitamente el asistente original de aprovisionamiento,
+    con inicio de sesión interactivo y consultas o cambios en Azure y Entra ID.
+    Sin este switch, Setup no comprueba recursos, credenciales ni roles en Azure.
+
 .PARAMETER ConfigFile
-    Ruta al JSON que Setup crea o actualiza y Backup lee. Por defecto se utiliza
+    Ruta al JSON existente que Setup local y Backup leen. El aprovisionamiento puede
+    crearlo; Setup local solo actualiza los datos de la tarea cuando se configura.
+    Por defecto se utiliza
     laps-backup-config.json junto a LAPS.ps1, no en el directorio de trabajo actual.
     La carpeta de destino debe existir. Use la misma ruta al instalar y respaldar;
     Setup también la incluye en la acción de la tarea programada.
 
 .PARAMETER CreateSelfSignedCertificate
-    Solo Setup. Selecciona la creación de un certificado RSA autofirmado, no exportable,
+    Solo Setup con ConfigureAzureResources. Selecciona la creación de un certificado RSA autofirmado, no exportable,
     con vigencia de dos años en Cert:\LocalMachine\My. El asistente sigue siendo interactivo.
     Si se omite, pregunta si desea crear uno o usar un certificado existente con clave privada.
 
 .PARAMETER CertificateSubject
-    Solo Setup. Valor inicial ofrecido al crear un certificado, tanto desde el asistente
+    Solo Setup con ConfigureAzureResources. Valor inicial ofrecido al crear un certificado, tanto desde el asistente
     como mediante CreateSelfSignedCertificate. Por defecto: CN=LAPS-Backup-SP.
 
 .PARAMETER CertificateStoreLocation
-    Solo Setup. Almacén donde se busca o crea el certificado; se guarda en el JSON.
+    Solo Setup con ConfigureAzureResources. Almacén donde se busca o crea el certificado;
+    Setup local utiliza el almacén indicado en el JSON.
     Por defecto: Cert:\LocalMachine\My. Es obligatorio usar este almacén al crear
     un certificado o configurar la tarea para compartir la clave con la cuenta de servicio.
     Backup utiliza el CertStoreLocation guardado, no este parámetro.
@@ -51,23 +62,28 @@
 .EXAMPLE
     .\LAPS.ps1 -Mode Setup
 
-    Inicia el asistente como administrador. Pregunta qué recursos crear o reutilizar
-    y permite seleccionar Legacy LAPS (predeterminado) o Windows LAPS sin cifrado.
+    Configura la tarea como administrador usando el JSON existente junto al script,
+    sin iniciar sesión en Azure ni validar permisos con la cuenta del instalador.
 
 .EXAMPLE
     .\LAPS.ps1 -Mode Setup -ConfigFile "C:\LAPS\laps-backup-config.json"
 
-    Instala o reconfigura usando un JSON específico. La carpeta C:\LAPS debe existir.
-    Si el archivo ya existe, solicita autorización para usar sus valores y actualizarlo.
+    Configura localmente usando los recursos y la identidad indicados en el JSON.
+    El archivo debe existir y contener los datos de recursos ya preparados.
 
 .EXAMPLE
-    .\LAPS.ps1 -Mode Setup -CreateSelfSignedCertificate -CertificateSubject "CN=LAPS-Backup-Produccion"
+    .\LAPS.ps1 -Mode Setup -ConfigureAzureResources
+
+    Inicia el asistente de aprovisionamiento con autenticación interactiva en Azure.
+
+.EXAMPLE
+    .\LAPS.ps1 -Mode Setup -ConfigureAzureResources -CreateSelfSignedCertificate -CertificateSubject "CN=LAPS-Backup-Produccion"
 
     Selecciona un certificado nuevo y ofrece ese Subject. Solicita autorización para
     agregarlo a la aplicación elegida sin eliminar sus credenciales existentes.
 
 .EXAMPLE
-    .\LAPS.ps1 -Mode Setup -CertificateStoreLocation "Cert:\LocalMachine\My"
+    .\LAPS.ps1 -Mode Setup -ConfigureAzureResources -CertificateStoreLocation "Cert:\LocalMachine\My"
 
     Para reutilizar un certificado local, seleccione "e" en el asistente y proporcione
     su thumbprint. Debe estar vigente, tener clave privada y ser accesible por la tarea.
@@ -89,10 +105,11 @@
     Entorno y dependencias:
     - Windows PowerShell 5.1 o superior en Windows; la tarea utiliza powershell.exe de Windows.
     - ActiveDirectory (RSAT) debe estar instalado previamente.
-    - Backup necesita Az.Accounts y Az.KeyVault; Setup también necesita Az.Resources.
+    - Backup y Setup necesitan Az.Accounts y Az.KeyVault.
+      Solo Setup con ConfigureAzureResources necesita además Az.Resources.
       Setup ofrece instalar módulos Az faltantes con Scope AllUsers para Windows PowerShell.
     - El tenant, la suscripción, la OU, la cuenta AD y la carpeta de la tarea deben existir.
-      El instalador debe poder administrar los recursos seleccionados, las credenciales
+      Solo con ConfigureAzureResources el instalador debe poder administrar los recursos seleccionados, las credenciales
       de la aplicación y las asignaciones RBAC. Un Key Vault existente debe usar RBAC;
       Setup no convierte sus políticas de acceso ni configura su auditoría o red.
 
@@ -142,7 +159,9 @@ param(
     [string]$CertificateSubject = "CN=LAPS-Backup-SP",
 
     [Parameter(Mandatory = $false)]
-    [string]$CertificateStoreLocation = "Cert:\LocalMachine\My"
+    [string]$CertificateStoreLocation = "Cert:\LocalMachine\My",
+
+    [switch]$ConfigureAzureResources
 )
 
 Set-StrictMode -Version Latest
@@ -199,7 +218,7 @@ function Get-Config {
     param([string]$Path)
 
     if (-not (Test-Path $Path)) {
-        throw "Archivo de configuración no encontrado: $Path`nEjecute primero: .\LAPS.ps1 -Mode Setup"
+        throw "Archivo de configuración no encontrado: $Path`nPrepare el JSON con los datos de los recursos existentes usando laps-backup-config.example.json. Para aprovisionar recursos con una cuenta autorizada, ejecute .\LAPS.ps1 -Mode Setup -ConfigureAzureResources."
     }
 
     $config = Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json
@@ -238,14 +257,14 @@ function Read-SetupValue {
 }
 
 function Initialize-BackupModules {
-    param([switch]$Setup)
+    param([switch]$Setup, [switch]$ConfigureAzureResources)
 
     if (-not (Get-Module -ListAvailable -Name ActiveDirectory)) {
         throw "Instale RSAT Active Directory antes de continuar. En Windows Server: Install-WindowsFeature RSAT-AD-PowerShell."
     }
     Import-Module ActiveDirectory -ErrorAction Stop
     $requiredModules = @("Az.Accounts", "Az.KeyVault")
-    if ($Setup) { $requiredModules += "Az.Resources" }
+    if ($ConfigureAzureResources) { $requiredModules += "Az.Resources" }
     foreach ($moduleName in $requiredModules) {
         $availableModules = @(Get-Module -ListAvailable -Name $moduleName)
         if ($Setup) {
@@ -641,12 +660,39 @@ function Test-ADPermissions {
 
 function Invoke-Setup {
     Write-Log "=== MODO SETUP: Configuración inicial ===" -Level INFO
+    Assert-Administrator
+    if (-not $ConfigureAzureResources) {
+        if ($CreateSelfSignedCertificate) {
+            throw "Crear o registrar certificados requiere -ConfigureAzureResources. Para Setup local use el certificado indicado en el JSON."
+        }
+        $config = Get-Config -Path $ConfigFile
+        $cert = $null
+        if ($config.AuthMethod -in @("ServicePrincipalCertificate", "ServicePrincipal")) {
+            foreach ($name in @("TenantId", "AppId", "CertThumbprint", "CertStoreLocation")) {
+                if ($config.PSObject.Properties.Match($name).Count -eq 0 -or
+                    [string]::IsNullOrWhiteSpace([string]$config.$name)) {
+                    throw "Setup local requiere '$name' en '$ConfigFile' para usar un certificado existente."
+                }
+            }
+            $cert = Resolve-CertificateFromStore -StoreLocation $config.CertStoreLocation -Thumbprint $config.CertThumbprint
+        } elseif ($config.AuthMethod -ne "ManagedIdentity") {
+            throw "AuthMethod no soportado por Setup local: '$($config.AuthMethod)'. Use ServicePrincipalCertificate o ManagedIdentity."
+        }
+        if ($config.SecretNamePrefix -notmatch '^[a-zA-Z0-9-]+$') {
+            throw "El prefijo de secretos solo puede contener letras, números y guiones."
+        }
+        Initialize-BackupModules -Setup
+        Write-Log "Usando recursos existentes del JSON. No se inicia sesión ni se consultan o modifican recursos, certificados de aplicación o roles en Azure." -Level INFO
+        Write-Log "No se validan permisos de Azure ni lectura LAPS con el instalador. Compruebe el respaldo con la cuenta real de la tarea." -Level WARN
+        Complete-BackupSetup -Config $config -Certificate $cert
+        return
+    }
+
     Write-Log "Instalación guiada: dependencias, Azure, AD, recursos, certificado, permisos, configuración y tarea programada. Use Ctrl+C para cancelar." -Level INFO
     Write-Log "Los cambios se aplican paso a paso. Cancelar no elimina recursos creados o permisos asignados en pasos anteriores." -Level WARN
 
     # ── 1. Comprobar dependencias y ofrecer valores de la configuración previa ──
-    Assert-Administrator
-    Initialize-BackupModules -Setup
+    Initialize-BackupModules -Setup -ConfigureAzureResources
 
     $defaults = @{
         SubscriptionId = ""
@@ -931,16 +977,37 @@ function Invoke-Setup {
         Write-Log "Lectura LAPS no confirmada con el instalador. Valide con la cuenta de servicio real antes de considerar operativo el respaldo." -Level WARN
     }
 
+    Complete-BackupSetup -Config $config -Certificate $cert
+}
+
+function Complete-BackupSetup {
+    param(
+        [PSCustomObject]$Config,
+        [System.Security.Cryptography.X509Certificates.X509Certificate2]$Certificate
+    )
+
+    $taskDefaults = @{
+        TaskName = "LAPS-Backup"
+        TaskPath = "\"
+        TaskRunTime = "03:00"
+        TaskRunAs = ""
+    }
+    foreach ($name in @($taskDefaults.Keys)) {
+        if ($config.PSObject.Properties.Match($name).Count -eq 0) {
+            $config | Add-Member -NotePropertyName $name -NotePropertyValue $taskDefaults[$name]
+        }
+    }
+
     # ── 11. Ofrecer creación/actualización de la tarea y un respaldo de prueba ──
     Write-Host ""
     $createTask = Read-SetupValue -Prompt "¿Configurar la tarea programada (nueva o existente)? (s/n)" -DefaultValue "s" -AllowedValues @("s", "n")
 
     if ($createTask -eq "s" -or $createTask -eq "S") {
-        $taskName = Read-SetupValue -Prompt "Nombre de la tarea programada (existente o nueva)" -DefaultValue $defaults.TaskName
-        $taskPath = Read-SetupValue -Prompt "Carpeta existente en el Programador (ej: \ o \Respaldos\)" -DefaultValue $defaults.TaskPath
-        $runTime = Read-SetupValue -Prompt "Hora de ejecución (HH:mm)" -DefaultValue $defaults.TaskRunTime
-        $runAsUser = Read-SetupValue -Prompt 'Cuenta de servicio AD (DOMINIO\cuenta o DOMINIO\gMSA$; SYSTEM solo si tiene permisos AD)' -DefaultValue $defaults.TaskRunAs
-        if ($certStoreLocationToUse -ne "Cert:\LocalMachine\My") {
+        $taskName = Read-SetupValue -Prompt "Nombre de la tarea programada (existente o nueva)" -DefaultValue $config.TaskName
+        $taskPath = Read-SetupValue -Prompt "Carpeta existente en el Programador (ej: \ o \Respaldos\)" -DefaultValue $config.TaskPath
+        $runTime = Read-SetupValue -Prompt "Hora de ejecución (HH:mm)" -DefaultValue $config.TaskRunTime
+        $runAsUser = Read-SetupValue -Prompt 'Cuenta de servicio AD (DOMINIO\cuenta o DOMINIO\gMSA$; SYSTEM solo si tiene permisos AD)' -DefaultValue $config.TaskRunAs
+        if ($Certificate -and $config.CertStoreLocation -ne "Cert:\LocalMachine\My") {
             throw "La tarea requiere el certificado en Cert:\LocalMachine\My para compartirlo con la cuenta de servicio. Importe allí un PFX y repita Setup."
         }
 
@@ -953,12 +1020,12 @@ function Invoke-Setup {
         $config.TaskPath = $taskPath
         Save-Config -Config $config -Path $ConfigFile
         New-BackupScheduledTask -ScriptPath $PSCommandPath -ConfigurationPath $ConfigFile -RunTime $runTime `
-            -TaskName $taskName -TaskPath $taskPath -RunAs $runAsUser -Certificate $cert -RunNowAfterCreate:$runNowAfterCreate | Out-Null
+            -TaskName $taskName -TaskPath $taskPath -RunAs $runAsUser -Certificate $Certificate -RunNowAfterCreate:$runNowAfterCreate | Out-Null
     }
 
     # ── 12. Instrucciones post-setup ────────────────────────────────────────
     Write-Host ""
-    Write-Log "=== CONFIGURACIÓN GUARDADA (operatividad sujeta a prueba con la cuenta de servicio) ===" -Level SUCCESS
+    Write-Log "=== CONFIGURACIÓN LOCAL LISTA (operatividad sujeta a prueba con la cuenta de servicio) ===" -Level SUCCESS
     $taskInstructions = if (-not ($createTask -match '^(?i)s$')) {
 @"
    Como Administrador:
@@ -967,7 +1034,7 @@ function Invoke-Setup {
      powershell.exe -NoProfile -File "$PSCommandPath" -Mode Setup -ConfigFile "$ConfigFile"
    Seleccione configurar la tarea e indique su nombre, carpeta existente, horario y cuenta AD.
    Use DOMINIO\cuenta o DOMINIO\gMSA$. Se solicita contraseña solo para cuentas normales.
-   Cada creación o reutilización de recursos requiere confirmación.
+   Setup local usa el JSON sin consultar ni modificar recursos de Azure.
    No configure S4U ("No almacenar contraseña"): la tarea necesita autenticarse en AD por red.
 "@
     } else {
@@ -979,6 +1046,19 @@ function Invoke-Setup {
 "@
     }
 
+    $azureInstructions = if ($config.AuthMethod -eq "ManagedIdentity") {
+        "    Identidad administrada de sistema de la VM autorizada en el Key Vault $($config.KeyVaultName). No requiere certificado."
+    } else {
+@"
+    Service Principal autorizado para escribir secretos en el Key Vault $($config.KeyVaultName).
+    Certificado vigente con clave privada, asociado previamente a la App Registration:
+      Client ID: $($config.AppId)
+      Tenant ID: $($config.TenantId)
+      Thumbprint: $($config.CertThumbprint)
+      Store: $($config.CertStoreLocation)
+    La cuenta del backup necesita acceso a la clave privada.
+"@
+    }
     $postSetupMessage = @"
 
 PERMISOS NECESARIOS EN LA CUENTA QUE EJECUTA LA TAREA:
@@ -1001,22 +1081,14 @@ La cuenta de servicio AD que ejecuta el script necesita:
     Estos comandos son instrucciones: Setup no modifica las ACL de Active Directory.
 
 [2] AZURE:
-    ✓ Service Principal configurado con rol "Key Vault Secrets Officer"
-      en el Key Vault $($config.KeyVaultName)
-    
-    ✓ Certificado seleccionado asociado a la App Registration
-      Client ID: $($config.AppId)
-      Tenant ID: $($config.TenantId)
-      Thumbprint: $($config.CertThumbprint)
+$azureInstructions
+    Setup local no comprueba estos requisitos en Azure.
 
 [3] SISTEMA LOCAL:
-    ✓ Certificado instalado en: $($config.CertStoreLocation)
-    ✓ La cuenta que ejecuta el backup debe tener acceso al certificado con clave privada
-      (sin clave privada no puede autenticarse el Service Principal)
     ✓ Lectura del script/configuración y escritura del archivo de log
     ✓ Derecho "Iniciar sesión como trabajo por lotes" (sin denegación por GPO)
     ✓ ActiveDirectory (RSAT), Az.Accounts y Az.KeyVault disponibles para esa cuenta
-      Az.Resources se requiere además para ejecutar Setup
+      Az.Resources solo se requiere con -ConfigureAzureResources
     ✓ Solo el instalador requiere administrador; la tarea se ejecuta con privilegios limitados
     ✓ gMSA: host autorizado para recuperar su contraseña, cuenta instalada
       con Install-ADServiceAccount y Test-ADServiceAccount satisfactorio
@@ -1029,8 +1101,6 @@ PRÓXIMOS PASOS:
 
     El script usa automáticamente:
     - AuthMethod: $($config.AuthMethod)
-    - Thumbprint: $($config.CertThumbprint)
-    - Store: $($config.CertStoreLocation)
 
     Ejecute Setup en el servidor que ejecutará la tarea.
     Los certificados creados por Setup no son exportables.
@@ -1045,11 +1115,10 @@ PRÓXIMOS PASOS:
    - Otorgue el rol "Key Vault Secrets Officer" a la identidad
    - Edite $($ConfigFile): cambie AuthMethod a "ManagedIdentity"
    - El certificado de SP no será necesario para Backup
-   - Setup configura autenticación por certificado; revise AuthMethod si vuelve a ejecutarlo
+   - Setup local conserva AuthMethod; el aprovisionamiento configura certificado
 
 2. Verifique permisos en Active Directory:
-   Setup busca una contraseña visible en una muestra con el usuario actual.
-   No confirma todos los equipos ni los permisos de otra cuenta. Verifique con la identidad real:
+   Setup local no consulta contraseñas con el instalador. Verifique con la identidad real:
    - El usuario/cuenta tiene acceso de lectura a $($config.ADSearchBase)
    - Puede leer el atributo '$($config.LapsAttribute)'
 
@@ -1079,8 +1148,8 @@ PRÓXIMOS PASOS:
      * CertThumbprint y CertStoreLocation: certificado usado por Backup
    - Ejemplos de reconfiguración con el mismo JSON:
      Crear un certificado nuevo:
-       powershell.exe -NoProfile -File "$PSCommandPath" -Mode Setup -ConfigFile "$ConfigFile" -CreateSelfSignedCertificate
-     Seleccionar un certificado existente (opción e; solicita thumbprint):
+       powershell.exe -NoProfile -File "$PSCommandPath" -Mode Setup -ConfigureAzureResources -ConfigFile "$ConfigFile" -CreateSelfSignedCertificate
+     Usar los recursos y el certificado existentes indicados en el JSON, sin sesión interactiva:
        powershell.exe -NoProfile -File "$PSCommandPath" -Mode Setup -ConfigFile "$ConfigFile"
    - TaskName, TaskPath, TaskRunAs y TaskRunTime guardan los valores ofrecidos por Setup.
      Editarlos en JSON no cambia la tarea: repita Setup y confirme su actualización.
@@ -1102,8 +1171,9 @@ Consulte los logs para diagnosticar problemas:
   Get-Content "$PSScriptRoot\laps-backup.log" -Tail 50
 
 Para ajustar la instalación ejecute Setup nuevamente con el mismo -ConfigFile.
-Se ofrecen los valores guardados y se solicita autorización para crear o reutilizar recursos.
-Cancelar no revierte recursos creados ni permisos asignados en los pasos anteriores.
+Por defecto usa los recursos del JSON sin iniciar sesión en Azure.
+Solo -ConfigureAzureResources habilita consultas y cambios de recursos con autenticación interactiva.
+Cancelar no revierte cambios locales ni recursos creados durante el aprovisionamiento.
 
 "@
 
