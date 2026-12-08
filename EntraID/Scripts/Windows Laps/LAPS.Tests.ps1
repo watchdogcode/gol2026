@@ -22,6 +22,103 @@ foreach ($command in $ast.FindAll({
     }
 }
 
+Describe "LAPS machine private key paths" {
+    BeforeEach {
+        $script:cngKeyPath = Join-Path "$env:ProgramData\Microsoft\Crypto\Keys" "test-key"
+        $script:systemKeyPath = Join-Path "$env:ProgramData\Microsoft\Crypto\SystemKeys" "test-key"
+        $script:cspKeyPath = Join-Path "$env:ProgramData\Microsoft\Crypto\RSA\MachineKeys" "test-key"
+        Mock Test-Path { return $false }
+    }
+
+    It "resolves a CNG key in the shared machine directory" {
+        Mock Test-Path { return $LiteralPath -eq $script:cngKeyPath }
+        Resolve-BackupMachineKeyPath -KeyName "test-key" -KeyType CNG | Should Be $script:cngKeyPath
+    }
+
+    It "resolves a CNG key in SystemKeys when it is absent from Keys" {
+        Mock Test-Path { return $LiteralPath -eq $script:systemKeyPath }
+        Resolve-BackupMachineKeyPath -KeyName "test-key" -KeyType CNG | Should Be $script:systemKeyPath
+        Assert-MockCalled Test-Path -Scope It -Times 1 -Exactly -ParameterFilter {
+            $LiteralPath -eq $script:cngKeyPath -and $PathType -eq "Leaf"
+        }
+    }
+
+    It "retains the CSP machine key location" {
+        Mock Test-Path { return $LiteralPath -eq $script:cspKeyPath }
+        Resolve-BackupMachineKeyPath -KeyName "test-key" -KeyType CSP | Should Be $script:cspKeyPath
+    }
+
+    It "reports a missing key instead of returning a nonexistent ACL target" {
+        { Resolve-BackupMachineKeyPath -KeyName "test-key" -KeyType CNG } | Should Throw "Rutas comprobadas"
+        Assert-MockCalled Test-Path -Scope It -Times 2 -Exactly
+    }
+
+    It "propagates access errors rather than treating an inaccessible key as missing" {
+        Mock Test-Path { throw "Access denied to key directory." }
+        { Resolve-BackupMachineKeyPath -KeyName "test-key" -KeyType CNG } | Should Throw "Access denied"
+    }
+}
+
+Describe "LAPS scheduled task credentials" {
+    BeforeEach {
+        Set-StrictMode -Version Latest
+        $script:taskScriptPath = Join-Path $TestDrive "backup.ps1"
+        $script:taskConfigPath = Join-Path $TestDrive "backup.json"
+        Set-Content -LiteralPath $script:taskScriptPath -Value "# Test task"
+        Set-Content -LiteralPath $script:taskConfigPath -Value "{}"
+        Mock Assert-Administrator {}
+        Mock Write-Log {}
+        Mock Get-ScheduledTask {
+            if ($TaskName) { return [PSCustomObject]@{ State = "Ready" } }
+        }
+        Mock Read-SetupValue {
+            if ($Prompt -like "*Conceder*") { return "n" }
+            return "s"
+        }
+        Mock Get-ItemProperty { return [PSCustomObject]@{ DisableDomainCreds = 0 } }
+        Mock Read-Host { ConvertTo-SecureString "Test-only-password" -AsPlainText -Force }
+        Mock Register-ScheduledTask {}
+        Mock Start-ScheduledTask { throw "Must not run a backup during registration tests." }
+    }
+
+    It "rejects credential storage restrictions before prompting or registering" {
+        Mock Get-ItemProperty { return [PSCustomObject]@{ DisableDomainCreds = 1 } }
+        {
+            New-BackupScheduledTask -ScriptPath $script:taskScriptPath -ConfigurationPath $script:taskConfigPath -RunAs "CONTOSO\svc-laps"
+        } | Should Throw "DisableDomainCreds=1"
+        Assert-MockCalled Read-Host -Scope It -Times 0 -Exactly
+        Assert-MockCalled Register-ScheduledTask -Scope It -Times 0 -Exactly
+    }
+
+    It "passes domain credentials explicitly and keeps network-capable logon" {
+        New-BackupScheduledTask -ScriptPath $script:taskScriptPath -ConfigurationPath $script:taskConfigPath -RunAs "CONTOSO\svc-laps" | Should Be $true
+        Assert-MockCalled Register-ScheduledTask -Scope It -Times 1 -Exactly -ParameterFilter {
+            $User -eq "CONTOSO\svc-laps" -and $Password -eq "Test-only-password" -and
+            $InputObject.Principal.LogonType -eq "Password"
+        }
+        Assert-MockCalled Start-ScheduledTask -Scope It -Times 0 -Exactly
+    }
+
+    It "allows an absent DisableDomainCreds value" {
+        Mock Get-ItemProperty { return [PSCustomObject]@{} }
+        New-BackupScheduledTask -ScriptPath $script:taskScriptPath -ConfigurationPath $script:taskConfigPath -RunAs "CONTOSO\svc-laps" | Should Be $true
+        Assert-MockCalled Register-ScheduledTask -Scope It -Times 1 -Exactly
+    }
+
+    It "preserves registration failures and logs the stage with actionable guidance" {
+        Mock Register-ScheduledTask { throw "A specified logon session does not exist." }
+        {
+            New-BackupScheduledTask -ScriptPath $script:taskScriptPath -ConfigurationPath $script:taskConfigPath -RunAs "CONTOSO\svc-laps"
+        } | Should Throw "A specified logon session does not exist"
+        Assert-MockCalled Write-Log -Scope It -Times 1 -Exactly -ParameterFilter {
+            $Level -eq "ERROR" -and $Message -like "*fase 'registro'*"
+        }
+        Assert-MockCalled Write-Log -Scope It -Times 1 -Exactly -ParameterFilter {
+            $Level -eq "ERROR" -and $Message -like "*0x80070520*DisableDomainCreds*"
+        }
+    }
+}
+
 Describe "LAPS local setup" {
     BeforeEach {
         Set-StrictMode -Version Latest

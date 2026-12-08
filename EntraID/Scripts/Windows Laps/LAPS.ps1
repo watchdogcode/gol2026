@@ -357,6 +357,30 @@ function Resolve-CertificateFromStore {
     return $cert
 }
 
+function Resolve-BackupMachineKeyPath {
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string]$KeyName,
+        [Parameter(Mandatory = $true)]
+        [ValidateSet("CNG", "CSP")]
+        [string]$KeyType
+    )
+
+    $directories = if ($KeyType -eq "CNG") {
+        @("$env:ProgramData\Microsoft\Crypto\Keys", "$env:ProgramData\Microsoft\Crypto\SystemKeys")
+    } else {
+        @("$env:ProgramData\Microsoft\Crypto\RSA\MachineKeys")
+    }
+    $candidates = @($directories | ForEach-Object { Join-Path -Path $_ -ChildPath $KeyName })
+    foreach ($path in $candidates) {
+        if (Test-Path -LiteralPath $path -PathType Leaf -ErrorAction Stop) {
+            return $path
+        }
+    }
+    throw "No se encontró el archivo de la clave privada $KeyType. Rutas comprobadas: $($candidates -join '; '). Compruebe el proveedor y la instalación de la clave en este servidor. Para claves TPM/HSM, configure el acceso con las herramientas del proveedor; no cree un archivo vacío ni omita este permiso."
+}
+
 function Grant-BackupTaskAccess {
     param(
         [string]$RunAs,
@@ -376,9 +400,15 @@ function Grant-BackupTaskAccess {
         $rsa = [System.Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($Certificate)
         try {
             if ($rsa -is [System.Security.Cryptography.RSACng]) {
-                $keyPath = Join-Path "$env:ProgramData\Microsoft\Crypto\Keys" $rsa.Key.UniqueName
+                if ($rsa.Key.IsEphemeral -or -not $rsa.Key.IsMachineKey) {
+                    throw "La clave privada CNG no es una clave persistente de equipo. Tener el certificado en LocalMachine\My no garantiza que su clave sea de equipo. Importe el PFX en Cert:\LocalMachine\My con almacenamiento de clave de equipo y repita Setup."
+                }
+                $keyPath = Resolve-BackupMachineKeyPath -KeyName $rsa.Key.UniqueName -KeyType CNG
             } elseif ($rsa -is [System.Security.Cryptography.RSACryptoServiceProvider]) {
-                $keyPath = Join-Path "$env:ProgramData\Microsoft\Crypto\RSA\MachineKeys" $rsa.CspKeyContainerInfo.UniqueKeyContainerName
+                if (-not $rsa.CspKeyContainerInfo.MachineKeyStore) {
+                    throw "La clave privada CSP pertenece a un usuario, no al equipo. Importe el PFX en Cert:\LocalMachine\My con almacenamiento de clave de equipo y repita Setup."
+                }
+                $keyPath = Resolve-BackupMachineKeyPath -KeyName $rsa.CspKeyContainerInfo.UniqueKeyContainerName -KeyType CSP
             } else {
                 throw "Proveedor de clave no soportado para ACL automática. Configure manualmente la lectura de la clave privada."
             }
@@ -516,6 +546,10 @@ function New-BackupScheduledTask {
                 throw "El host no puede usar '$RunAs'. Configure PrincipalsAllowedToRetrieveManagedPassword e Install-ADServiceAccount antes de continuar."
             }
         } else {
+            $lsaPolicy = Get-ItemProperty -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Control\Lsa" -ErrorAction Stop
+            if ($lsaPolicy.PSObject.Properties.Match("DisableDomainCreds").Count -gt 0 -and $lsaPolicy.DisableDomainCreds -eq 1) {
+                throw "DisableDomainCreds=1 impide almacenar las credenciales de '$RunAs' para la tarea. Solicite al administrador revisar la GPO 'Network access: Do not allow storage of passwords and credentials for network authentication', o use una gMSA autorizada en este host. El script no cambia esta política ni usa S4U, porque el respaldo necesita acceso de red a AD."
+            }
             $password = Read-Host "Contraseña de $RunAs (solo se entrega al Programador de tareas; no se guarda en JSON ni log)" -AsSecureString
             $credential = New-Object System.Management.Automation.PSCredential($RunAs, $password)
         }
@@ -541,6 +575,7 @@ Hora: $RunTime
 "@
 
     # Registrar la definición nueva o reemplazar la existente tras la confirmación.
+    $taskPhase = "registro"
     try {
         $definition = New-ScheduledTask -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description $description
         $registerParams = @{
@@ -555,6 +590,7 @@ Hora: $RunTime
                 $registerParams.User = $RunAs
                 $registerParams.Password = $credential.GetNetworkCredential().Password
             }
+            Write-Log "Registrando tarea '$taskPath$taskName' con cuenta '$RunAs' y LogonType=$logonType..." -Level INFO
             Register-ScheduledTask @registerParams | Out-Null
         } finally {
             $registerParams.Remove("Password")
@@ -569,10 +605,12 @@ Hora: $RunTime
         Write-Log "  Script: $ScriptPath" -Level INFO
 
         # La existencia de la tarea no demuestra acceso a AD ni a Azure.
+        $taskPhase = "verificación de la tarea registrada"
         $createdTask = Get-ScheduledTask -TaskName $taskName -TaskPath $taskPath -ErrorAction Stop
         Write-Log "Tarea verificada: $($createdTask.State)" -Level SUCCESS
 
         if ($RunNowAfterCreate) {
+            $taskPhase = "ejecución de prueba"
             Write-Log "Ejecutando la tarea una vez para validar permisos con la cuenta '$RunAs'..." -Level INFO
             $previousRun = (Get-ScheduledTaskInfo -TaskName $taskName -TaskPath $taskPath -ErrorAction Stop).LastRunTime
             Start-ScheduledTask -TaskName $taskName -TaskPath $taskPath -ErrorAction Stop
@@ -597,7 +635,10 @@ Hora: $RunTime
         return $true
 
     } catch {
-        Write-Log "ERROR al registrar o validar la tarea programada: $_" -Level ERROR
+        Write-Log "ERROR en fase '$taskPhase' de la tarea '$taskPath$taskName' con cuenta '$RunAs': $_" -Level ERROR
+        if ($logonType -eq "Password" -and -not $RunAs.EndsWith('$')) {
+            Write-Log "Si aparece 'A specified logon session does not exist' (0x80070520 / 1312), revise DisableDomainCreds y la GPO efectiva de almacenamiento de credenciales. Compruebe también usuario/contraseña, estado de la cuenta, conectividad con el dominio y el derecho 'Iniciar sesión como trabajo por lotes' sin una GPO de denegación. Consulte el registro Microsoft-Windows-TaskScheduler/Operational. No use S4U: impediría el acceso de red requerido a AD." -Level ERROR
+        }
         throw
     }
 }

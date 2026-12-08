@@ -208,6 +208,7 @@ La prueba opcional ejecuta Backup con la identidad de la tarea, no con la cuenta
 - Un archivo `.cer` por sí solo no contiene la clave privada necesaria para autenticarse.
 - Solo Setup con `-ConfigureAzureResources` crea o registra certificados nuevos.
 - Autorizar la ACL de la clave permite usarla a la cuenta indicada; no delega permisos de AD.
+- La ACL automática requiere una clave RSA persistente de equipo: CNG en `Crypto\Keys` o `Crypto\SystemKeys`, o CSP en `Crypto\RSA\MachineKeys`, bajo `%ProgramData%\Microsoft`. Se comprueba el archivo antes de modificar permisos. Un certificado en `LocalMachine\My` puede estar asociado a una clave de usuario; en ese caso importe el PFX con almacenamiento de clave de equipo. Para TPM/HSM, configure el acceso mediante las herramientas del proveedor.
 - Setup local rechaza `-CreateSelfSignedCertificate`; para conservar un certificado existente, indique sus datos en el JSON y omita ese parámetro.
 
 Para seleccionar directamente la creación de un certificado nuevo:
@@ -425,6 +426,7 @@ Los certificados creados por Setup no son exportables. Para otro servidor, cree 
 | Key Vault existente sin RBAC | Seleccionar un vault compatible; no cambiar su modelo de permisos sin analizar otras aplicaciones |
 | Aplicación no encontrada | Revisar client ID, tenant y permisos del instalador para consultar aplicaciones |
 | Certificado no encontrado o sin clave privada | Revisar thumbprint y almacén en el servidor real; un `.cer` no sustituye un certificado con clave privada |
+| `Cannot find path ...\Crypto\Keys\...` al conceder permisos | Actualizar el script y repetir Setup con el mismo JSON. Se comprueban las ubicaciones de equipo CNG/CSP; si falta la clave, revisar su instalación y proveedor. Si pertenece a un usuario, importar el PFX en `LocalMachine\My` con clave de equipo. No crear un archivo vacío ni omitir el permiso |
 | Certificado vencido o aún no válido | Revisar vigencia, reloj del servidor y procedimiento de renovación |
 | El certificado existe, pero falla la autenticación | Revisar asociación a la aplicación, tenant, client ID y lectura de la clave privada por la cuenta de ejecución |
 | Error 403 al escribir secretos | Revisar RBAC y alcance, propagación de permisos, firewall, conectividad privada y sesión utilizada |
@@ -435,6 +437,7 @@ Los certificados creados por Setup no son exportables. Para otro servidor, cree 
 | Error de atributo AD inexistente | Comprobar el esquema y que `LapsAttribute` corresponda a la implementación |
 | gMSA no utilizable | Solicitar al administrador AD revisar autorización del host, instalación local y `Test-ADServiceAccount` |
 | La tarea no inicia | Revisar contraseña, derecho de trabajo por lotes, GPO de denegación, historial del Programador y permisos locales |
+| `A specified logon session does not exist` (`0x80070520` / `1312`) con cuenta AD normal | Revisar `DisableDomainCreds` en `HKLM:\SYSTEM\CurrentControlSet\Control\Lsa` y la GPO efectiva **Network access: Do not allow storage of passwords and credentials for network authentication**. Con valor `1`, Setup se detiene antes de solicitar contraseña: pedir revisión al administrador o usar una gMSA autorizada. El script no cambia políticas. Si no está habilitada, revisar credenciales, estado de la cuenta, conectividad AD y derecho de trabajo por lotes; consultar `Microsoft-Windows-TaskScheduler/Operational`. El log distingue registro, verificación y prueba. No sustituir Password por S4U: el respaldo requiere acceso de red |
 | Funciona manualmente, falla programado | Comparar identidades, módulos, permisos de archivo y clave privada; no usar S4U |
 | Carpeta de tarea inválida o ausente | Usar `\` o crear previamente la carpeta en el Programador; no confundirla con una carpeta de disco |
 | Se agotaron los diez minutos de prueba de Setup | Revisar si la tarea sigue activa; no interpretar el mensaje como cancelación de la tarea |
