@@ -58,9 +58,15 @@ Describe "LAPS machine private key paths" {
         Resolve-BackupMachineKeyPath -KeyName "test-key" -KeyType CSP | Should Be $script:cspKeyPath
     }
 
+    It "resolves a legacy CSP key exposed through RSACng in MachineKeys" {
+        Mock Test-Path { return $LiteralPath -eq $script:cspKeyPath }
+        Resolve-BackupMachineKeyPath -KeyName "test-key" -KeyType CNG | Should Be $script:cspKeyPath
+        Assert-MockCalled Test-Path -Scope It -Times 3 -Exactly
+    }
+
     It "reports a missing key instead of returning a nonexistent ACL target" {
         { Resolve-BackupMachineKeyPath -KeyName "test-key" -KeyType CNG } | Should Throw "Rutas comprobadas"
-        Assert-MockCalled Test-Path -Scope It -Times 2 -Exactly
+        Assert-MockCalled Test-Path -Scope It -Times 3 -Exactly
     }
 
     It "propagates access errors rather than treating an inaccessible key as missing" {

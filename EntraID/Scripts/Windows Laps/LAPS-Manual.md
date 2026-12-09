@@ -220,6 +220,7 @@ La prueba opcional ejecuta Backup con la identidad de la tarea, no con la cuenta
 - Solo Setup con `-ConfigureAzureResources` crea o registra certificados nuevos.
 - Autorizar la ACL de la clave permite usarla a la cuenta indicada; no delega permisos de AD.
 - La ACL automática requiere una clave RSA persistente de equipo: CNG en `Crypto\Keys` o `Crypto\SystemKeys`, o CSP en `Crypto\RSA\MachineKeys`, bajo `%ProgramData%\Microsoft`. Se comprueba el archivo antes de modificar permisos. Un certificado en `LocalMachine\My` puede estar asociado a una clave de usuario; en ese caso importe el PFX con almacenamiento de clave de equipo. Para TPM/HSM, configure el acceso mediante las herramientas del proveedor.
+- .NET puede devolver `RSACng` para una clave CSP heredada (por ejemplo, `Microsoft Strong Cryptographic Provider`). Por eso la búsqueda CNG también comprueba `Crypto\RSA\MachineKeys` usando el nombre único de la clave; no es necesario recrear el certificado por esa diferencia.
 - Setup local rechaza `-CreateSelfSignedCertificate`; para conservar un certificado existente, indique sus datos en el JSON y omita ese parámetro.
 
 Para seleccionar directamente la creación de un certificado nuevo:

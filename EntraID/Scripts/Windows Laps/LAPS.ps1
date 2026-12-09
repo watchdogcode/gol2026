@@ -368,7 +368,9 @@ function Resolve-BackupMachineKeyPath {
     )
 
     $directories = if ($KeyType -eq "CNG") {
-        @("$env:ProgramData\Microsoft\Crypto\Keys", "$env:ProgramData\Microsoft\Crypto\SystemKeys")
+        # RSACng también puede exponer claves CSP mediante la compatibilidad CNG.
+        @("$env:ProgramData\Microsoft\Crypto\Keys", "$env:ProgramData\Microsoft\Crypto\SystemKeys",
+            "$env:ProgramData\Microsoft\Crypto\RSA\MachineKeys")
     } else {
         @("$env:ProgramData\Microsoft\Crypto\RSA\MachineKeys")
     }
