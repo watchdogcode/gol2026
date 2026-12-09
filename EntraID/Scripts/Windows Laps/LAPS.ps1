@@ -542,7 +542,16 @@ function New-BackupScheduledTask {
         if ($RunAs.EndsWith('$')) {
             $domain, $samAccountName = $RunAs -split '\\', 2
             $managedAccount = Get-ADServiceAccount -Identity $samAccountName -Server $domain -ErrorAction Stop
-            if (-not (Test-ADServiceAccount -Identity $managedAccount -ErrorAction Stop)) {
+            if (-not $managedAccount -or [string]::IsNullOrWhiteSpace($managedAccount.DistinguishedName)) {
+                throw "No se pudo resolver el DistinguishedName de la cuenta administrada '$RunAs' en '$domain'."
+            }
+            Write-Log "Validando disponibilidad local de la cuenta administrada '$RunAs'..." -Level INFO
+            try {
+                $managedAccountReady = Test-ADServiceAccount -Identity $managedAccount.DistinguishedName -ErrorAction Stop
+            } catch {
+                throw "Test-ADServiceAccount falló para '$RunAs' en '$env:COMPUTERNAME'. Compruebe la autorización del host en PrincipalsAllowedToRetrieveManagedPassword, la instalación local con Install-ADServiceAccount y la conectividad AD. Error original: $($_.Exception.Message)"
+            }
+            if (-not $managedAccountReady) {
                 throw "El host no puede usar '$RunAs'. Configure PrincipalsAllowedToRetrieveManagedPassword e Install-ADServiceAccount antes de continuar."
             }
         } else {

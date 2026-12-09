@@ -22,6 +22,16 @@ foreach ($command in $ast.FindAll({
     }
 }
 
+foreach ($commandName in @("Get-ADServiceAccount", "Test-ADServiceAccount")) {
+    if (-not (Get-Command $commandName -ErrorAction SilentlyContinue)) {
+        Set-Item -Path "Function:\$commandName" -Value {
+            [CmdletBinding()]
+            param([string]$Identity, [string]$Server)
+            throw "Unexpected AD service account call without a mock."
+        }
+    }
+}
+
 Describe "LAPS machine private key paths" {
     BeforeEach {
         $script:cngKeyPath = Join-Path "$env:ProgramData\Microsoft\Crypto\Keys" "test-key"
@@ -79,6 +89,51 @@ Describe "LAPS scheduled task credentials" {
         Mock Read-Host { ConvertTo-SecureString "Test-only-password" -AsPlainText -Force }
         Mock Register-ScheduledTask {}
         Mock Start-ScheduledTask { throw "Must not run a backup during registration tests." }
+        Mock Get-ADServiceAccount {
+            return [PSCustomObject]@{ DistinguishedName = "CN=gmsa-laps,CN=Managed Service Accounts,DC=contoso,DC=com" }
+        }
+        Mock Test-ADServiceAccount { return $true }
+    }
+
+    It "tests a gMSA by distinguished name without requesting or storing a password" {
+        Mock Get-ItemProperty { throw "gMSA must not require stored user credentials." }
+        New-BackupScheduledTask -ScriptPath $script:taskScriptPath -ConfigurationPath $script:taskConfigPath -RunAs 'CONTOSO\gmsa-laps$' | Should Be $true
+        Assert-MockCalled Get-ADServiceAccount -Scope It -Times 1 -Exactly -ParameterFilter {
+            $Identity -eq 'gmsa-laps$' -and $Server -eq "CONTOSO"
+        }
+        Assert-MockCalled Test-ADServiceAccount -Scope It -Times 1 -Exactly -ParameterFilter {
+            $Identity -eq "CN=gmsa-laps,CN=Managed Service Accounts,DC=contoso,DC=com"
+        }
+        Assert-MockCalled Read-Host -Scope It -Times 0 -Exactly
+        Assert-MockCalled Register-ScheduledTask -Scope It -Times 1 -Exactly -ParameterFilter {
+            -not $Password -and $InputObject.Principal.UserId -eq 'CONTOSO\gmsa-laps$' -and
+            $InputObject.Principal.LogonType -eq "Password"
+        }
+    }
+
+    It "stops before registration when the gMSA is not usable by the host" {
+        Mock Test-ADServiceAccount { return $false }
+        {
+            New-BackupScheduledTask -ScriptPath $script:taskScriptPath -ConfigurationPath $script:taskConfigPath -RunAs 'CONTOSO\gmsa-laps$'
+        } | Should Throw "El host no puede usar"
+        Assert-MockCalled Register-ScheduledTask -Scope It -Times 0 -Exactly
+    }
+
+    It "adds account and host guidance to native gMSA validation failures" {
+        Mock Test-ADServiceAccount { throw "Object reference not set to an instance of an object." }
+        {
+            New-BackupScheduledTask -ScriptPath $script:taskScriptPath -ConfigurationPath $script:taskConfigPath -RunAs 'CONTOSO\gmsa-laps$'
+        } | Should Throw "Error original: Object reference not set"
+        Assert-MockCalled Register-ScheduledTask -Scope It -Times 0 -Exactly
+    }
+
+    It "rejects a missing managed account identity before local validation" {
+        Mock Get-ADServiceAccount { return $null }
+        {
+            New-BackupScheduledTask -ScriptPath $script:taskScriptPath -ConfigurationPath $script:taskConfigPath -RunAs 'CONTOSO\gmsa-laps$'
+        } | Should Throw "DistinguishedName"
+        Assert-MockCalled Test-ADServiceAccount -Scope It -Times 0 -Exactly
+        Assert-MockCalled Register-ScheduledTask -Scope It -Times 0 -Exactly
     }
 
     It "rejects credential storage restrictions before prompting or registering" {

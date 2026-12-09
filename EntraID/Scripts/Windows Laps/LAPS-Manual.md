@@ -90,6 +90,17 @@ Setup no crea cuentas AD, no delega lectura de contraseñas LAPS y no modifica l
 
 **gMSA:** use `CONTOSO\gmsa-laps$`. Debe estar preparada para su uso en ese host; Setup comprueba `Test-ADServiceAccount` y no solicita una contraseña manual. No crea ni instala automáticamente la gMSA.
 
+Setup resuelve la cuenta en el dominio indicado y pasa su `DistinguishedName` a la prueba local. Si esta devuelve un error, no registra la tarea y conserva el mensaje original con contexto. Para comprobarla de forma independiente, ejecute en el servidor de respaldo:
+
+```powershell
+Import-Module ActiveDirectory
+$gmsa = Get-ADServiceAccount -Identity 'gmsa-laps$' -Server 'contoso.com' -Properties PrincipalsAllowedToRetrieveManagedPassword
+$gmsa | Select-Object Name, DistinguishedName, PrincipalsAllowedToRetrieveManagedPassword
+Test-ADServiceAccount -Identity $gmsa.DistinguishedName
+```
+
+Sustituya cuenta y dominio por los reales. El resultado debe ser `True`. Si es `False` o genera un error, solicite revisar autorización del host, instalación local de la cuenta y conectividad AD; no cambie el JSON para quitar el `$` ni omita la validación.
+
 ### Azure y Microsoft Entra ID
 
 - Tenant y suscripción existentes.
