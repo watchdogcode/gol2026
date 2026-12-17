@@ -286,7 +286,7 @@ AlertEvidence
 | **Ransomware y Endpoint (MDE)** | 2.2, 2.4, 2.6, 4.2, 4.3 |
 | **Compromiso de Identidad (MDI + Entra)** | 2.1, 2.2, 2.5, 3.5, 4.1 |
 | **OAuth y Shadow IT (MDA)** | 2.3, 3.3, 3.4 |
-| [**Intrusión agéntica**](../Playbooks/Playbook%20IR%20-%20Intrusion%20Agentica.md) | 1.1–1.2, 2.4–2.5, 3.3–3.5 y 4.1–4.3; complementar con los inicios de identidades de carga de Entra y la auditoría del recurso destino para verificar uso residual de tokens. |
+| [**Intrusión agéntica**](Playbooks/Playbook%20IR%20-%20Intrusion%20Agentica.md) | 1.1–1.2, 2.4–2.5, 3.3–3.5 y 4.1–4.3; complementar con los inicios de identidades de carga de Entra y la auditoría del recurso destino para verificar uso residual de tokens. |
 | **Triage inicial (todos)** | 1.1, 1.2 |
 
 ---

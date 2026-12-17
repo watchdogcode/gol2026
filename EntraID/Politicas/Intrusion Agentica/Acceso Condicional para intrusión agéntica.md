@@ -2,7 +2,7 @@
 
 ## Introducción
 
-Esta guía reúne las **14 políticas de Acceso Condicional** recomendadas en la [guía de contención y recuperación de Microsoft DART](https://techcommunity.microsoft.com/blog/microsoft-defender-experts/containment-and-recovery-operation-guidance-in-the-fight-against-agentic-intrusi/4582026#community-4582026-toc-hId--876280001). Su propósito es ayudar al equipo de respuesta a seleccionar, configurar y verificar los controles aplicables durante una intrusión agéntica en Microsoft Entra ID. Complementa el [playbook IR de GOL](../../../IR/Playbooks/Playbook%20IR%20-%20Intrusion%20Agentica.md) y la [línea base de Acceso Condicional](../Linea%20base%20Conditional%20Access%20Policies.md); no contiene políticas desplegadas ni plantillas de importación.
+Esta guía reúne las **14 políticas de Acceso Condicional** recomendadas en la [guía de contención y recuperación de Microsoft DART](https://techcommunity.microsoft.com/blog/microsoft-defender-experts/containment-and-recovery-operation-guidance-in-the-fight-against-agentic-intrusi/4582026#community-4582026-toc-hId--876280001). Su propósito es ayudar al equipo de respuesta a seleccionar, configurar y verificar los controles aplicables durante una intrusión agéntica en Microsoft Entra ID. Complementa el [playbook IR de GOL](../../../IR/Playbooks/Playbook%20IR%20-%20Intrusion%20Agentica.md) y la [línea base de Acceso Condicional](../Politica%20de%20Acceso%20Condicional.md); no contiene políticas desplegadas ni plantillas de importación.
 
 Las CAP 01–09 cubren controles para usuarios, administradores y el registro de información de seguridad. Las CAP W01 y W02 se aplican a identidades de carga de trabajo. Las CAP A–C son medidas de emergencia con un impacto operativo amplio. Antes de activar cualquier política, verificar su alcance y sus dependencias, confirmar el acceso de emergencia y obtener las autorizaciones correspondientes.
 
@@ -54,7 +54,8 @@ DART recomienda cubrir todos los **principales de servicio propios** (*service p
 
 Exige autenticación multifactor (MFA) a los usuarios incluidos. Es un control de línea base para reducir el riesgo asociado al uso de credenciales robadas.
 
-**Uso previsto:** Línea base  
+**Uso previsto:** Línea base
+
 **Referencia en DART:** Cloud Identity and Infrastructure Containment — CAP 1.
 
 #### Configuración en Microsoft Entra
@@ -81,7 +82,8 @@ Exige autenticación multifactor (MFA) a los usuarios incluidos. Es un control d
 
 Exige un método de autenticación multifactor resistente al phishing a los administradores incluidos, para proteger las funciones con mayor impacto sobre el inquilino.
 
-**Uso previsto:** Línea base prioritaria  
+**Uso previsto:** Línea base prioritaria
+
 **Referencia en DART:** Cloud Identity and Infrastructure Containment — CAP 2.
 
 #### Configuración en Microsoft Entra
@@ -108,7 +110,8 @@ Exige un método de autenticación multifactor resistente al phishing a los admi
 
 Limita el acceso a los recursos protegidos a las ubicaciones con nombre corporativas aprobadas. En GOL, se aplica a un ámbito acordado de usuarios y recursos.
 
-**Uso previsto:** Restricción de contención; alcance acordado  
+**Uso previsto:** Restricción de contención; alcance acordado
+
 **Referencia en DART:** Cloud Identity and Infrastructure Containment — CAP 3.
 
 #### Configuración en Microsoft Entra
@@ -135,7 +138,8 @@ Limita el acceso a los recursos protegidos a las ubicaciones con nombre corporat
 
 Bloquea clientes que usan autenticación heredada. Los clientes que usan autenticación moderna no quedan incluidos por ese filtro.
 
-**Uso previsto:** Línea base  
+**Uso previsto:** Línea base
+
 **Referencia en DART:** Cloud Identity and Infrastructure Containment — CAP 4.
 
 #### Configuración en Microsoft Entra
@@ -162,7 +166,8 @@ Bloquea clientes que usan autenticación heredada. Los clientes que usan autenti
 
 Exige MFA cuando Microsoft Entra ID Protection clasifica el inicio de sesión como de riesgo medio o alto. Evalúa el evento de autenticación, no el riesgo acumulado de la cuenta.
 
-**Uso previsto:** Contención basada en riesgo (Entra ID Protection)  
+**Uso previsto:** Contención basada en riesgo (Entra ID Protection)
+
 **Referencia en DART:** Cloud Identity and Infrastructure Containment — CAP 5.
 
 #### Configuración en Microsoft Entra
@@ -189,7 +194,8 @@ Exige MFA cuando Microsoft Entra ID Protection clasifica el inicio de sesión co
 
 Bloquea a los usuarios clasificados con riesgo alto durante la contención activa. En recuperación, sustituir el bloqueo por el control de remediación aprobado.
 
-**Uso previsto:** Contención activa (Entra ID Protection)  
+**Uso previsto:** Contención activa (Entra ID Protection)
+
 **Referencia en DART:** Cloud Identity and Infrastructure Containment — CAP 6.
 
 #### Configuración en Microsoft Entra
@@ -216,7 +222,8 @@ Bloquea a los usuarios clasificados con riesgo alto durante la contención activ
 
 Bloquea el flujo de código de dispositivo. Mantiene únicamente las excepciones aprobadas para identidades cuya dependencia de ese flujo esté verificada.
 
-**Uso previsto:** Restricción de contención  
+**Uso previsto:** Restricción de contención
+
 **Referencia en DART:** Cloud Identity and Infrastructure Containment — CAP 7.
 
 #### Configuración en Microsoft Entra
@@ -243,7 +250,8 @@ Bloquea el flujo de código de dispositivo. Mantiene únicamente las excepciones
 
 Restringe el acceso a los tres recursos de la figura 2 de DART, incluido Azure Resource Manager. No constituye un bloqueo general de Microsoft Graph ni sustituye los controles sobre identidades de carga.
 
-**Uso previsto:** Contención de alto impacto; validar la Figura 2 de DART  
+**Uso previsto:** Contención de alto impacto; validar la Figura 2 de DART
+
 **Referencia en DART:** Cloud Identity and Infrastructure Containment — CAP 8.
 
 #### Configuración en Microsoft Entra
@@ -280,7 +288,8 @@ La figura muestra truncado el ID de Graph Explorer. Verificar su valor completo 
 
 Restringe el registro de información de seguridad a ubicaciones de red aprobadas. El destino de la política es la acción de registro, no el acceso general a las aplicaciones.
 
-**Uso previsto:** Restricción de contención  
+**Uso previsto:** Restricción de contención
+
 **Referencia en DART:** Cloud Identity and Infrastructure Containment — CAP 9.
 
 #### Configuración en Microsoft Entra
@@ -309,7 +318,8 @@ Restringe el registro de información de seguridad a ubicaciones de red aprobada
 
 Bloquea nuevas solicitudes de token de los principales de servicio incluidos cuando proceden de ubicaciones con nombre que contienen direcciones IP o rangos confirmados como maliciosos.
 
-**Uso previsto:** Contención del plano de aplicaciones  
+**Uso previsto:** Contención del plano de aplicaciones
+
 **Referencia en DART:** App Plane Containment — `Block Malicious Workload Identity Network Access` (W01 es el identificador GOL).
 
 #### Configuración en Microsoft Entra
@@ -336,7 +346,8 @@ Bloquea nuevas solicitudes de token de los principales de servicio incluidos cua
 
 Bloquea nuevas solicitudes de token de los principales de servicio incluidos que se clasifican con riesgo alto. Es un control independiente del riesgo del usuario y del riesgo de inicio de sesión.
 
-**Uso previsto:** Contención del plano de aplicaciones  
+**Uso previsto:** Contención del plano de aplicaciones
+
 **Referencia en DART:** App Plane Containment — `Block Risky Workload Identities` (W02 es el identificador GOL).
 
 #### Configuración en Microsoft Entra
@@ -365,7 +376,8 @@ Bloquea nuevas solicitudes de token de los principales de servicio incluidos que
 
 Restringe de forma temporal el acceso al conjunto aprobado de recursos de Microsoft 365. Coordinar su alcance y sus excepciones con CAP B antes de activar ambas.
 
-**Uso previsto:** Emergencia APT; mantener desactivada fuera de un incidente autorizado  
+**Uso previsto:** Emergencia APT; mantener desactivada fuera de un incidente autorizado
+
 **Referencia en DART:** Cloud Identity and Infrastructure Containment — CAP A.
 
 #### Configuración en Microsoft Entra
@@ -392,7 +404,8 @@ Restringe de forma temporal el acceso al conjunto aprobado de recursos de Micros
 
 Bloquea el acceso a los recursos que quedan fuera del conjunto de Microsoft 365 definido en CAP A. Es una medida complementaria y debe evaluarse con CAP A.
 
-**Uso previsto:** Emergencia APT; mantener desactivada fuera de un incidente autorizado  
+**Uso previsto:** Emergencia APT; mantener desactivada fuera de un incidente autorizado
+
 **Referencia en DART:** Cloud Identity and Infrastructure Containment — CAP B.
 
 #### Configuración en Microsoft Entra
@@ -419,7 +432,8 @@ Bloquea el acceso a los recursos que quedan fuera del conjunto de Microsoft 365 
 
 Bloquea de forma amplia las nuevas solicitudes de token de los principales de servicio incluidos. Puede interrumpir servicios críticos y no revoca por sí sola los tokens ya emitidos.
 
-**Uso previsto:** Emergencia APT; mantener desactivada fuera de un incidente autorizado  
+**Uso previsto:** Emergencia APT; mantener desactivada fuera de un incidente autorizado
+
 **Referencia en DART:** Cloud Identity and Infrastructure Containment — CAP C.
 
 #### Configuración en Microsoft Entra
