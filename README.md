@@ -42,6 +42,7 @@ También puedes encontrar más información en nuestro [Canal de YouTube Zero Tr
 - [Microsoft Defender for Identity (MDI)](#microsoft-defender-for-identity-mdi)
 - [Microsoft Defender for Cloud Apps (MDA)](#microsoft-defender-for-cloud-apps-mda)
 - [Microsoft Defender XDR (Reportes Cross-Domain)](#microsoft-defender-xdr-reportes-cross-domain)
+- [Respuesta a incidentes (Plan CSIRT)](IR/Plan%20de%20Respuesta%20a%20Incidentes%20CSIRT.md) · [Playbook de intrusión agéntica](IR/Playbooks/Playbook%20IR%20-%20Intrusion%20Agentica.md)
 - [Estructura del Repositorio](#estructura-del-repositorio)
 
 ---

@@ -4,6 +4,8 @@
 - Tener al menos una cuenta **break-glass** excluida de Conditional Access.
 - Siempre iniciar políticas en **Report-only**.
 
+Para un incidente activo, consultar el [catálogo GOL de Acceso Condicional para intrusión agéntica](Intrusion%20Agentica/README.md). Verificar controles equivalentes antes de crear duplicados; las políticas de emergencia no forman parte de la línea base.
+
 **Autores:** [Ernesto Cobos Roqueñí](https://www.linkedin.com/in/ernesto-cobos/) & [Arturo Mandujano](https://www.linkedin.com/in/jose-arturo-mandujano-avila-621b00b9/)
 
 ---

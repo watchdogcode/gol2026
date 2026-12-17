@@ -200,12 +200,13 @@ Cada pilar aporta telemetría, detecciones y su **Paquete KQL Advanced Hunting**
 | **MDA** (Cloud Apps) | OAuth malicioso, Shadow IT, exfiltración SaaS | Hunting de apps/OAuth |
 | **XDR** | Correlación cross-domain e historia del ataque | Reportes cross-domain |
 
-**Mapeo a los 4 playbooks operativos**
+**Mapeo a los playbooks operativos**
 
 1. **Phishing / BEC** — MDO + Entra ID (contención de correo, revocación de sesión).
 2. **Ransomware / Endpoint** — MDE + MDI (aislamiento, Attack Disruption).
 3. **Compromiso de Identidad** — Entra ID + MDI (deshabilitar cuenta, reset, revocar tokens).
 4. **OAuth / Shadow IT** — MDA + Entra ID (revocar consentimientos, bloquear app).
+5. [**Intrusión agéntica**](Playbooks/Playbook%20IR%20-%20Intrusion%20Agentica.md) — respuesta coordinada entre IIS/MDE, Entra ID, MDA y MDI; verificar el uso residual de tokens en los recursos destino. Deriva a los playbooks especializados dentro del mismo incidente.
 
 Cada playbook hereda severidad, SLAs, roles y estados de este pilar IR, garantizando coherencia operativa.
 
