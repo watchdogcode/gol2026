@@ -2,6 +2,18 @@
 
 Esta carpeta contiene notebooks de Jupyter para investigar eventos DHCP y DNS de Windows Server almacenados en Microsoft Sentinel, y un notebook para investigar una posible intrusion agentica con Defender XDR, AuditLogs y alertas de Microsoft Defender for Cloud. Los notebooks complementan las consultas KQL, las reglas analiticas y la guia operativa del proyecto; no reemplazan el triaje ni el registro de evidencias en el incidente.
 
+## Inicio rapido
+
+1. Elegir un notebook de la tabla inferior y abrirlo con un kernel Python 3.
+2. Ajustar los parametros y ejecutar las celdas de arriba hacia abajo.
+3. Revisar la KQL generada. Por defecto, ningun notebook se conecta ni ejecuta consultas contra servicios.
+4. Para obtener datos, seguir la guia correspondiente:
+   - [Notebooks 01 a 08: DHCP y DNS](guia_dhcp_dns.md). Copiar la KQL a Sentinel o habilitar las llamadas MSTICPy comentadas.
+   - [Notebook 09: intrusion agentica](guia_intrusion_agentica.md). Configurar las conexiones autorizadas, activar los indicadores de ejecucion y elegir `SELECTED_QUERIES`.
+5. Registrar los hallazgos en el incidente y borrar salidas sensibles antes de guardar.
+
+Los notebooks contienen solo instrucciones breves y celdas de trabajo. Las explicaciones, los criterios de interpretacion y las referencias se mantienen en estas guias.
+
 ## Objetivo
 
 Ayudar al analista SOC a partir de una IP, hostname, direccion MAC o dominio y avanzar de forma guiada hasta obtener contexto util para una investigacion.
@@ -24,6 +36,8 @@ Con estos notebooks se puede:
 | `config.sample.json` | Plantilla para indicar el workspace, tenant y periodo de consulta predeterminado. No contiene credenciales. |
 | `requirements.txt` | Dependencias Python sugeridas para ejecutar y visualizar los resultados. |
 | `README.md` | Explicacion del objetivo, requisitos y orden recomendado de uso. |
+| [`guia_dhcp_dns.md`](guia_dhcp_dns.md) | Preparacion, parametros, uso e interpretacion de los notebooks 01 a 08. |
+| [`guia_intrusion_agentica.md`](guia_intrusion_agentica.md) | Documentacion completa, correlacion y referencias del notebook 09. |
 
 Los notebooks son plantillas operativas: antes de ejecutarlos se deben configurar los datos del entorno y validar que las tablas y funciones KQL requeridas existan en el workspace.
 
