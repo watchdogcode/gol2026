@@ -41,7 +41,7 @@ Aplicar las categorías **Medio** o **Bajo** conforme al Plan CSIRT, cuando corr
 
 ### 4.1. Registro y coordinación inicial
 
-Crear el incidente o correlacionarlo con uno existente en la [cola de Defender XDR](https://security.microsoft.com/incidents), plataforma principal de gestión operativa de GOL. Vincular los identificadores de Sentinel y de otros casos relacionados, sin crear un incidente principal por cada ámbito de investigación. Registrar las marcas de tiempo en UTC conforme a los estados GOL: **Nuevo → Triage → Investigación/Análisis → Contención → Erradicación → Recuperación → Cierre → Post-Incident Review**.
+Crear el incidente o correlacionarlo con uno existente en la [Lista de Incidentes de Defender XDR](https://security.microsoft.com/incidents), plataforma principal de gestión operativa de GOL. Vincular los identificadores de Sentinel y de otros casos relacionados, sin crear un incidente principal por cada ámbito de investigación. Registrar las marcas de tiempo en UTC conforme a los estados GOL: **Nuevo → Triage → Investigación/Análisis → Contención → Erradicación → Recuperación → Cierre → Post-Incident Review**.
 
 Los estados anteriores conservan la nomenclatura del Plan CSIRT. El acceso a las páginas operativas de Defender requiere autenticación y permisos en el entorno correspondiente.
 
