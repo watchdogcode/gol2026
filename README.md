@@ -76,7 +76,7 @@ Guías operativas y herramientas para la gestión de seguridad de identidades.
 
 | Documento | Descripción |
 |---|---|
-| [Línea base Conditional Access Policies](EntraID/Politicas/Politica%20de%20Acceso%20Condicional.md) | Plantillas de políticas de Conditional Access (MFA para todos los usuarios, exclusiones break-glass, Report-only) |
+| [Política de Acceso Condicional](EntraID/Politicas/Politica%20de%20Acceso%20Condicional.md) | Catálogo único de 14 políticas: línea base, contención para usuarios e identidades de carga de trabajo y medidas de emergencia. |
 
 ### Consultas KQL
 

@@ -1,21 +1,105 @@
 # Conditional Access Templates (Microsoft Entra) 🛡️
-## *La tecnología habilita la seguridad, pero es la disciplina la que garantiza su efectividad.*
+
+> _La tecnología habilita la seguridad, pero es la disciplina la que garantiza
+> su efectividad._
+
+Este documento consolida la línea base de Acceso Condicional de GOL y las
+medidas de contención y recuperación para una intrusión agéntica. Contiene **14
+políticas únicas**: las cuatro plantillas originales de línea base y diez
+políticas complementarias, sin duplicar controles equivalentes.
+
+Las recomendaciones de respuesta se basan en la
+[guía de contención y recuperación de Microsoft DART](https://techcommunity.microsoft.com/blog/microsoft-defender-experts/containment-and-recovery-operation-guidance-in-the-fight-against-agentic-intrusi/4582026#community-4582026-toc-hId--876280001)
+y complementan el
+[playbook de respuesta a incidentes de GOL](../../IR/Playbooks/Playbook%20IR%20-%20Intrusion%20Agentica.md).
+**Es una guía de configuración; no acredita el despliegue ni incluye plantillas
+de importación.** Las políticas de emergencia no forman parte de la línea base.
+
+**Autores:** [Ernesto Cobos Roqueñí](https://www.linkedin.com/in/ernesto-cobos/)
+&
+[Arturo Mandujano](https://www.linkedin.com/in/jose-arturo-mandujano-avila-621b00b9/)
+
 ## Prerrequisitos
-- Tener al menos una cuenta **break-glass** excluida de Conditional Access.
-- Siempre iniciar políticas en **Report-only**.
 
-Para un incidente activo, consultar el [catálogo GOL de Acceso Condicional para intrusión agéntica](Intrusion%20Agentica/Acceso%20Condicional%20para%20intrusi%C3%B3n%20ag%C3%A9ntica.md). Verificar controles equivalentes antes de crear duplicados; las políticas de emergencia no forman parte de la línea base.
+- Tener al menos una cuenta **break-glass** excluida de Conditional Access. Para
+  cambios de contención durante un incidente, verificar desde un equipo
+  confiable dos cuentas de emergencia y sus exclusiones.
+- Iniciar las políticas en **Report-only** cuando el ámbito lo admita. La
+  política de registro de información de seguridad utiliza **User actions**, que
+  no admite ese modo: mantenerla en **Off** hasta una prueba piloto autorizada.
+- Mantener las tres políticas de emergencia en **Off** fuera de una emergencia
+  autorizada; evaluarlas en **Report-only** antes de activarlas.
+- Verificar licencias: **Microsoft Entra ID P1** para Acceso Condicional de
+  usuarios; **Microsoft Entra ID P2 o Microsoft Entra Suite** para las señales
+  de riesgo correspondientes; **Microsoft Entra Workload ID Premium** para crear
+  o modificar políticas de principales de servicio.
+- Antes de activar controles de alto impacto, seguir el
+  [procedimiento de despliegue y verificación](#despliegue-y-verificación).
 
-**Autores:** [Ernesto Cobos Roqueñí](https://www.linkedin.com/in/ernesto-cobos/) & [Arturo Mandujano](https://www.linkedin.com/in/jose-arturo-mandujano-avila-621b00b9/)
+## Terminología y referencias
+
+**Identidades de carga de trabajo (workload identities)** designa las
+identidades de aplicaciones y servicios; **Microsoft Entra Workload ID Premium**
+es el nombre de la licencia. **Intensidad de autenticación (authentication
+strength)** es el nombre del control. Los campos, controles y estados del portal
+se conservan en inglés para facilitar su identificación.
+
+Referencias de terminología:
+[identidades de carga de trabajo](https://learn.microsoft.com/es-es/entra/identity/conditional-access/workload-identity),
+[Microsoft Entra Workload ID Premium](https://learn.microsoft.com/es-es/entra/workload-id/workload-identities-faqs)
+e
+[intensidad de autenticación](https://learn.microsoft.com/es-es/entra/identity/authentication/concept-authentication-strengths).
+
+## Índice
+
+- [Prerrequisitos](#prerrequisitos)
+- [Terminología y referencias](#terminología-y-referencias)
+- [Orden recomendado de despliegue](#orden-recomendado-de-despliegue)
+- [Despliegue y verificación](#despliegue-y-verificación)
+- [Alcance de las identidades de carga de trabajo](#alcance-de-las-identidades-de-carga-de-trabajo)
+
+### Línea base
+
+- [Require multifactor authentication for all users](#require-multifactor-authentication-for-all-users)
+- [Require phishing-resistant multifactor authentication for administrators](#require-phishing-resistant-multifactor-authentication-for-administrators)
+- [Require multifactor authentication for risky sign-ins](#require-multifactor-authentication-for-risky-sign-ins)
+- [Block legacy authentication](#block-legacy-authentication)
+
+### Contención para usuarios
+
+- [Restringir acceso a ubicaciones corporativas](#restringir-acceso-a-ubicaciones-corporativas)
+- [Bloquear usuarios con riesgo alto](#bloquear-usuarios-con-riesgo-alto)
+- [Bloquear el flujo de código de dispositivo](#bloquear-el-flujo-de-código-de-dispositivo)
+- [Bloquear el acceso a herramientas de Microsoft Graph y Azure Resource Manager](#bloquear-el-acceso-a-herramientas-de-microsoft-graph-y-azure-resource-manager)
+- [Restringir el registro de información de seguridad](#restringir-el-registro-de-información-de-seguridad)
+
+### Identidades de carga de trabajo
+
+- [Bloquear identidades de carga de trabajo desde redes maliciosas](#bloquear-identidades-de-carga-de-trabajo-desde-redes-maliciosas)
+- [Bloquear identidades de carga de trabajo de riesgo alto](#bloquear-identidades-de-carga-de-trabajo-de-riesgo-alto)
+
+### Políticas de emergencia
+
+- [Bloquear el acceso a Microsoft 365](#bloquear-el-acceso-a-microsoft-365)
+- [Bloquear el acceso a recursos no incluidos en el grupo de aplicaciones de Microsoft 365](#bloquear-el-acceso-a-recursos-no-incluidos-en-el-grupo-de-aplicaciones-de-microsoft-365)
+- [Bloquear identidades de carga de trabajo](#bloquear-identidades-de-carga-de-trabajo)
 
 ---
 
 ## Require multifactor authentication for all users
 
 ### Objetivo
-Requiere que **todos los usuarios** completen **autenticación multifactor (MFA)** al acceder a los recursos de la organización, como una medida base para reducir el riesgo de compromiso de credenciales
+
+Requiere que **todos los usuarios** completen **autenticación multifactor
+(MFA)** al acceder a los recursos de la organización, como una medida base para
+reducir el riesgo de compromiso de credenciales
+
+**Uso previsto:** Control de línea base.
+
+**Referencia en DART:** Cloud Identity and Infrastructure Containment.
 
 ### Pasos
+
 1. Ir a https://entra.microsoft.com
 2. Entra ID → Protection → Conditional Access
 3. **Create new policy from template**
@@ -24,82 +108,912 @@ Requiere que **todos los usuarios** completen **autenticación multifactor (MFA)
 6. Review + Create
 
 ### Configuración
+
 - Users: Include **All users**
 - Exclude: Break-glass y cuenta admin temporal
 - Target resources: **All resources**
+- Conditions: Sin filtro de riesgo ni ubicación.
 - Grant: **Require multifactor authentication**
 - Enable policy: **Report-only**
+
+### Validación e impacto
+
+- **Validación:** Comprobar, con una cuenta del grupo piloto cuya sesión aún no
+  satisfaga el requisito de MFA, que se exige un método admitido. Verificar que
+  una cuenta de emergencia excluida conserva el acceso.
+- **Impacto y dependencias:** Verificar los escenarios con invitados, los
+  métodos habilitados y el acceso al registro y a la recuperación de
+  credenciales. Si la sesión ya satisface MFA, Entra puede no presentar otra
+  solicitud de autenticación.
+
+[Referencia de configuración](https://learn.microsoft.com/entra/identity/conditional-access/policy-all-users-mfa-strength)
+· [Volver al índice](#índice)
 
 ---
 
 ## Require phishing-resistant multifactor authentication for administrators
 
 ### Objetivo
-Requiere que las **cuentas administrativas** utilicen **métodos de MFA resistentes al phishing** para proteger los roles con mayor impacto sobre la seguridad del tenant.
+
+Requiere que las **cuentas administrativas** utilicen **métodos de MFA
+resistentes al phishing** para proteger los roles con mayor impacto sobre la
+seguridad del tenant.
+
+**Uso previsto:** Control prioritario de línea base.
+
+**Referencia en DART:** Cloud Identity and Infrastructure Containment.
 
 ### Pasos
+
 1. Conditional Access → Create new policy from template
 2. Categoría: **Protect administrators**
-3. Template: **Require phishing-resistant multifactor authentication for administrators**
+3. Template: **Require phishing-resistant multifactor authentication for
+   administrators**
 4. Review + Create
 
 ### Configuración
+
 - Target: **Directory roles** (roles admin críticos)
+- Target resources: **All resources**
+- Conditions: Sin filtro de riesgo ni ubicación.
 - Grant: **Require authentication strength → Phishing-resistant MFA**
 - Exclude: Break-glass
 - Enable policy: **Report-only**
 
 **Registrar previamente FIDO2 o Windows Hello for Business.**
 
+**Cobertura administrativa:** Usar grupos administrados para cubrir perfiles no
+incluidos en la selección de roles de directorio.
+
+### Validación e impacto
+
+- **Validación:** Verificar que un administrador del grupo piloto puede
+  autenticarse mediante FIDO2 u otro método admitido y que los métodos que no
+  cumplen la intensidad de autenticación no satisfacen el control.
+- **Impacto y dependencias:** Comprobar la cobertura de las asignaciones
+  elegibles y activas en Microsoft Entra Privileged Identity Management (PIM),
+  incluidos los roles que no figuran en la plantilla. Registrar y probar los
+  métodos antes de exigirlos.
+
+[Referencia de configuración](https://learn.microsoft.com/entra/identity/conditional-access/policy-admin-phish-resistant-mfa)
+· [Volver al índice](#índice)
+
 ---
 
 ## Require multifactor authentication for risky sign-ins
 
 ### Objetivo
-Requiere MFA cuando Microsoft Entra ID detecta un **riesgo medio o alto en el inicio de sesión**, utilizando señales de riesgo para aplicar protección adaptativa.
+
+Requiere MFA cuando Microsoft Entra ID detecta un **riesgo medio o alto en el
+inicio de sesión**, utilizando señales de riesgo para aplicar protección
+adaptativa.
+
+**Uso previsto:** Contención basada en el riesgo del inicio de sesión (Entra ID
+Protection).
+
+**Referencia en DART:** Cloud Identity and Infrastructure Containment.
 
 ### Pasos
+
 1. Create new policy from template
 2. Categoría: **Emerging threats**
 3. Template: **Require multifactor authentication for risky sign-ins**
 4. Review + Create
 
 ### Configuración
+
+- Users: Include **All users**
+- Target resources: **All resources**
 - Condition: Sign-in risk **Medium** y **High**
 - Grant: **Require MFA**
 - Exclude: Break-glass
 - Enable policy: **Report-only**
+
+**Alcance del riesgo:** No configurar **User risk** en esta política. Exigir MFA
+por riesgo del inicio de sesión no sustituye el bloqueo de usuarios con riesgo
+alto.
+
+### Validación e impacto
+
+- **Validación:** Comprobar, en un evento de prueba clasificado con riesgo medio
+  o alto, que la política exige MFA o registra el requisito como satisfecho.
+- **Impacto y dependencias:** Verificar la disponibilidad de Microsoft Entra ID
+  P2 o Microsoft Entra Suite y las capacidades aplicables a usuarios invitados.
+  Si [Bloquear usuarios con riesgo alto](#bloquear-usuarios-con-riesgo-alto)
+  bloquea al usuario, el cumplimiento de MFA en
+  [Exigir MFA por riesgo medio o alto del inicio de sesión](#require-multifactor-authentication-for-risky-sign-ins)
+  no anula ese bloqueo.
+
+[Referencia de configuración](https://learn.microsoft.com/entra/id-protection/howto-identity-protection-configure-risk-policies#sign-in-risk-policy-in-conditional-access)
+· [Volver al índice](#índice)
 
 ---
 
 ## Block legacy authentication
 
 ### Objetivo
-Bloquea los intentos de inicio de sesión que usan **protocolos de autenticación heredados**, los cuales no admiten MFA y son comúnmente utilizados en ataques de fuerza bruta y password spray
+
+Bloquea los intentos de inicio de sesión que usan **protocolos de autenticación
+heredados**, los cuales no admiten MFA y son comúnmente utilizados en ataques de
+fuerza bruta y password spray
+
+**Uso previsto:** Control de línea base.
+
+**Referencia en DART:** Cloud Identity and Infrastructure Containment.
 
 ### Pasos
+
 1. Create new policy from template
 2. Categoría: **Secure foundation**
 3. Template: **Block legacy authentication**
 4. Review + Create
 
 ### Configuración
+
 - Users: Include **All users**
 - Exclude: Break-glass (y cuentas legacy justificadas)
 - Conditions → Client apps: **Exchange ActiveSync** y **Other clients**
 - Grant: **Block access**
 - Enable policy: **Report-only**
 
+### Validación e impacto
+
+- **Validación:** Comprobar que una conexión de prueba con autenticación
+  heredada queda bloqueada y que una conexión con autenticación moderna no
+  cumple el filtro de esta política.
+- **Impacto y dependencias:** Inventariar los equipos, las integraciones y los
+  protocolos heredados antes de activar la política; no establecer excepciones
+  indefinidas. Probar los clientes con autenticación moderna durante la
+  evaluación del grupo piloto.
+
+[Referencia de configuración](https://learn.microsoft.com/entra/identity/conditional-access/policy-block-legacy-authentication)
+· [Volver al índice](#índice)
+
+---
+
+## Restringir acceso a ubicaciones corporativas
+
+### Objetivo
+
+Limita el acceso a los recursos protegidos a las ubicaciones con nombre
+corporativas aprobadas. En GOL, su aplicación se circunscribe al conjunto de
+usuarios y recursos previamente acordado.
+
+**Uso previsto:** Restricción de contención con alcance previamente acordado.
+
+**Referencia en DART:** Cloud Identity and Infrastructure Containment.
+
+### Pasos
+
+1. Ir a <https://entra.microsoft.com>
+2. Entra ID → Protection → Conditional Access → Policies
+3. **New policy**
+4. Name: **Restringir acceso a ubicaciones corporativas**
+5. Users: configurar **Include** y **Exclude** según la sección
+   **Configuración**, verificando las cuentas break-glass.
+6. Target resources: seleccionar los recursos indicados en **Configuración**.
+7. Conditions → **Network**: incluir **Any location** y excluir las ubicaciones
+   corporativas aprobadas.
+8. Grant → **Block access** → **Select**
+9. Enable policy: **Report-only**
+10. Revisar las asignaciones y exclusiones → **Create**. No seleccionar **On**
+    antes de completar la validación y obtener la autorización correspondiente.
+
+### Configuración
+
+- Name: Restringir acceso a ubicaciones corporativas
+- Users: Usuarios y grupos protegidos aprobados por el IC; excluir cuentas de
+  emergencia verificadas.
+- Target resources: Recursos definidos para el ámbito afectado; ampliar a todos
+  los recursos únicamente con aprobación explícita.
+- Conditions: **Network**: incluir cualquier ubicación; excluir únicamente las
+  ubicaciones con nombre corporativas aprobadas.
+- Grant: Bloquear acceso fuera de las ubicaciones corporativas para el ámbito
+  acordado.
+- Enable policy: **Solo informe (Report-only)** para evaluar el alcance y el
+  impacto; pasar a **Activada (On)** únicamente tras la aprobación
+  correspondiente.
+
+### Validación e impacto
+
+- **Validación:** Verificar que el bloqueo no se aplica a un inicio de sesión de
+  prueba desde una salida corporativa aprobada y sí se aplica desde una red no
+  autorizada.
+- **Impacto y dependencias:** DART no especifica grupos ni recursos. Esta ficha
+  propone una lista de redes permitidas como implementación de GOL. Verificar
+  las direcciones públicas IPv4 e IPv6 observadas para VPN y servidores proxy,
+  así como el acceso de recuperación. La ubicación de red no acredita, por sí
+  sola, la identidad.
+
+[Referencia de configuración](https://learn.microsoft.com/entra/identity/conditional-access/policy-block-by-location)
+· [Volver al índice](#índice)
+
+---
+
+## Bloquear usuarios con riesgo alto
+
+### Objetivo
+
+Bloquea a los usuarios clasificados con riesgo alto durante la contención
+activa. Durante la recuperación, sustituir el bloqueo por el control de
+remediación aprobado.
+
+**Uso previsto:** Contención activa basada en el riesgo del usuario (Entra ID
+Protection).
+
+**Referencia en DART:** Cloud Identity and Infrastructure Containment.
+
+### Pasos
+
+1. Ir a <https://entra.microsoft.com>
+2. Entra ID → Protection → Conditional Access → Policies
+3. **New policy**
+4. Name: **Bloquear usuarios con riesgo alto**
+5. Users: configurar **Include** y **Exclude** según la sección
+   **Configuración**, verificando las cuentas break-glass.
+6. Target resources: seleccionar los recursos indicados en **Configuración**.
+7. Conditions → **User risk**: seleccionar **High**; no configurar **Sign-in
+   risk**.
+8. Grant → **Block access** → **Select**
+9. Enable policy: **Report-only**
+10. Revisar las asignaciones y exclusiones → **Create**. No seleccionar **On**
+    antes de completar la validación y obtener la autorización correspondiente.
+
+### Configuración
+
+- Name: Bloquear usuarios con riesgo alto
+- Users: Todos los usuarios; excluir cuentas de emergencia verificadas y
+  monitorizar su uso.
+- Target resources: Todos los recursos.
+- Conditions: **User risk**: **High**. No sustituir por **Sign-in risk**.
+- Grant: Bloquear acceso durante el ataque. DART recomienda bloquear el acceso
+  en este escenario, en lugar de exigir una intensidad de autenticación.
+- Enable policy: **Solo informe (Report-only)** para evaluar el alcance y el
+  impacto; pasar a **Activada (On)** únicamente tras la aprobación
+  correspondiente.
+
+### Validación e impacto
+
+- **Validación:** Comprobar que un usuario del grupo piloto clasificado con
+  **User risk** alto queda bloqueado. Un evento con **Sign-in risk** alto no
+  satisface, por sí solo, esta condición.
+- **Impacto y dependencias:** Verificar la disponibilidad de Microsoft Entra ID
+  P2 o Microsoft Entra Suite. Tras recuperar el control, DART indica sustituir
+  el bloqueo por un cambio seguro de contraseña. Restablecer el control de
+  remediación aprobado por GOL: comprobar el registro de métodos MFA, el
+  autoservicio de restablecimiento de contraseña (SSPR) y, cuando corresponda,
+  la escritura diferida de contraseñas (password writeback) en entornos
+  híbridos. Para los usuarios con autenticación sin contraseña, consultar en
+  Microsoft Learn el control vigente de remediación del riesgo.
+
+[Referencia de configuración](https://learn.microsoft.com/entra/id-protection/howto-identity-protection-configure-risk-policies#user-risk-policy-in-conditional-access)
+· [Volver al índice](#índice)
+
+---
+
+## Bloquear el flujo de código de dispositivo
+
+### Objetivo
+
+Bloquea el flujo de código de dispositivo. Mantiene únicamente las excepciones
+aprobadas para identidades cuya dependencia de ese flujo esté verificada.
+
+**Uso previsto:** Restricción de contención.
+
+**Referencia en DART:** Cloud Identity and Infrastructure Containment.
+
+### Pasos
+
+1. Ir a <https://entra.microsoft.com>
+2. Entra ID → Protection → Conditional Access → Policies
+3. **New policy**
+4. Name: **Bloquear el flujo de código de dispositivo**
+5. Users: configurar **Include** y **Exclude** según la sección
+   **Configuración**, verificando las cuentas break-glass.
+6. Target resources: seleccionar los recursos indicados en **Configuración**.
+7. Conditions → **Authentication flows**: seleccionar **Device code flow**; no
+   seleccionar **Authentication transfer**.
+8. Grant → **Block access** → **Select**
+9. Enable policy: **Report-only**
+10. Revisar las asignaciones y exclusiones → **Create**. No seleccionar **On**
+    antes de completar la validación y obtener la autorización correspondiente.
+
+### Configuración
+
+- Name: Bloquear el flujo de código de dispositivo
+- Users: Todos los usuarios. Excluir cuentas de emergencia y las identidades
+  identificadas y autorizadas que dependan del flujo de código de dispositivo,
+  como las cuentas de recurso de Microsoft Teams Rooms cuya dependencia se haya
+  comprobado.
+- Target resources: Todos los recursos.
+- Conditions: **Authentication flows**: **Device code flow**. No seleccionar
+  **Authentication transfer** para esta política.
+- Grant: Bloquear acceso.
+- Enable policy: **Solo informe (Report-only)** para evaluar el alcance y el
+  impacto; pasar a **Activada (On)** únicamente tras la aprobación
+  correspondiente.
+
+### Validación e impacto
+
+- **Validación:** Comprobar el bloqueo con una cuenta piloto no excluida.
+  Verificar también una sala autorizada y un inicio de sesión mediante un flujo
+  de autenticación moderno distinto.
+- **Impacto y dependencias:** Registrar el responsable, la justificación y la
+  fecha de caducidad de cada excepción. Utilizar un método de autenticación
+  alternativo aprobado en las herramientas administrativas y los scripts, cuando
+  sea viable.
+
+[Referencia de configuración](https://learn.microsoft.com/entra/identity/conditional-access/policy-block-authentication-flows)
+· [Volver al índice](#índice)
+
+---
+
+## Bloquear el acceso a herramientas de Microsoft Graph y Azure Resource Manager
+
+### Objetivo
+
+Restringe el acceso a los tres recursos de la figura 2 de DART, incluido Azure
+Resource Manager. No constituye un bloqueo general de Microsoft Graph ni
+sustituye los controles sobre identidades de carga de trabajo.
+
+**Uso previsto:** Contención de alto impacto, sujeta a la verificación de los
+recursos de la figura 2 de DART.
+
+**Referencia en DART:** Cloud Identity and Infrastructure Containment.
+
+### Pasos
+
+1. Ir a <https://entra.microsoft.com>
+2. Entra ID → Protection → Conditional Access → Policies
+3. **New policy**
+4. Name: **Bloquear el acceso a herramientas de Microsoft Graph y Azure Resource
+   Manager**
+5. Users: configurar **Include** y **Exclude** según la sección
+   **Configuración**, verificando las cuentas break-glass.
+6. Target resources → **Select resources**: seleccionar los tres recursos de la
+   tabla y verificar sus **Application (client) ID**.
+7. Grant → **Block access** → **Select**
+8. Enable policy: **Report-only**
+9. Revisar las asignaciones y exclusiones → **Create**. No seleccionar **On**
+   antes de completar la validación y obtener la autorización correspondiente.
+
+### Configuración
+
+- Name: Bloquear el acceso a herramientas de Microsoft Graph y Azure Resource
+  Manager
+- Users: La figura incluye a todos los usuarios. En GOL, excluir las cuentas de
+  emergencia verificadas; cualquier exclusión adicional requiere revisión del
+  IC.
+- Target resources: Seleccionar exactamente los tres recursos de la tabla
+  siguiente. Verificar su `appId` en el inquilino y la aplicación efectiva de la
+  política.
+- Conditions: La figura no especifica condiciones adicionales.
+- Grant: Bloquear acceso.
+- Enable policy: **Solo informe (Report-only)** para evaluar el alcance y el
+  impacto; pasar a **Activada (On)** únicamente tras la aprobación
+  correspondiente.
+
+### Recursos de la figura 2
+
+| Recurso                            | Application (client) ID                |
+| ---------------------------------- | -------------------------------------- |
+| Azure Resource Manager             | `797f4846-ba00-4fd7-ba43-dac1f8f63013` |
+| Graph Explorer                     | `de8bc8b5-d9f9-48b1-a8ad-b748da725064` |
+| Microsoft Graph Command Line Tools | `14d82eec-204b-4c2f-b7e8-296a70dab67e` |
+
+La figura presenta el identificador de Graph Explorer de forma truncada.
+Verificar su valor completo en los registros de inicio de sesión y en la
+aplicación del inquilino. Utilizar el **Application (client) ID**, no el
+**Object ID** del principal de servicio ni el identificador del recurso
+Microsoft Graph.
+
+### Validación e impacto
+
+- **Validación:** Probar Graph Explorer, las herramientas de línea de comandos
+  de Graph y las operaciones de Azure Resource Manager con una cuenta del grupo
+  piloto no excluida. Verificar también el acceso administrativo de emergencia.
+- **Impacto y dependencias:** La política **no** equivale a bloquear toda la API
+  de Microsoft Graph ni se aplica a solicitudes autenticadas únicamente con
+  credenciales de aplicación (_app-only_). La inclusión de Azure Resource
+  Manager puede interrumpir operaciones administrativas legítimas en Azure. Si
+  un recurso no está disponible en el selector o los registros no confirman la
+  aplicación de la política, escalar al IC. No sustituirlo por el recurso
+  Microsoft Graph ni ampliar el ámbito a todos los recursos.
+
+[Referencia de configuración](https://techcommunity.microsoft.com/t5/s/gxcuf89792/images/bS00NTgyMDI2LXVjN2tlaw?image-dimensions=771x952&revision=17)
+· [Volver al índice](#índice)
+
+---
+
+## Restringir el registro de información de seguridad
+
+### Objetivo
+
+Restringe el registro de información de seguridad a ubicaciones de red
+aprobadas. El destino de la política es la acción de registro, no el acceso
+general a las aplicaciones.
+
+**Uso previsto:** Restricción de contención.
+
+**Referencia en DART:** Cloud Identity and Infrastructure Containment.
+
+### Pasos
+
+1. Ir a <https://entra.microsoft.com>
+2. Entra ID → Protection → Conditional Access → Policies
+3. **New policy**
+4. Name: **Restringir el registro de información de seguridad**
+5. Users: configurar **Include** y **Exclude** según la sección
+   **Configuración**, verificando las cuentas break-glass.
+6. Target resources → **User actions** → **Register security information**. En
+   Conditions → **Network**, incluir cualquier ubicación y excluir las
+   ubicaciones aprobadas para registro.
+7. Grant → **Block access** → **Select**
+8. Enable policy: **Off**. El ámbito **User actions** no admite **Report-only**.
+9. Revisar las asignaciones y exclusiones → **Create**. Seleccionar **On**
+   únicamente para una prueba piloto o activación autorizada, tras verificar el
+   alcance y el acceso de emergencia.
+
+### Configuración
+
+- Name: Restringir el registro de información de seguridad
+- Users: Todos los usuarios incluidos en el ámbito del incidente; proteger las
+  cuentas de emergencia y verificar el proceso de incorporación de usuarios
+  nuevos e invitados.
+- Target resources: **User actions** → **Register security information**; no
+  seleccionar todos los recursos.
+- Conditions: **Network**: incluir cualquier ubicación; excluir las ubicaciones
+  con nombre aprobadas para registro.
+- Grant: Bloquear el registro desde fuera de esas ubicaciones para implementar
+  la restricción de DART. La variante de Microsoft Learn que exige MFA fuera de
+  la red autorizada no aplica este bloqueo.
+- Enable policy: **Desactivada (Off)** hasta una prueba piloto o activación
+  autorizada. **User actions** no admite **Report-only**; verificar el bloqueo
+  con un grupo piloto antes de ampliar el alcance.
+
+### Validación e impacto
+
+- **Validación:** Comprobar que el registro de información de seguridad se
+  bloquea fuera de las ubicaciones aprobadas y que, dentro de ellas, siguen
+  aplicándose los demás controles.
+- **Impacto y dependencias:** Verificar el registro combinado, SSPR, Windows
+  Hello for Business y macOS Platform SSO, cuando correspondan. Un pase de
+  acceso temporal (Temporary Access Pass) no anula un bloqueo basado en la
+  ubicación de red.
+
+[Limitación de Report-only para User actions](https://learn.microsoft.com/es-es/entra/identity/conditional-access/concept-conditional-access-report-only)
+·
+[Referencia de configuración](https://learn.microsoft.com/entra/identity/conditional-access/policy-all-users-security-info-registration)
+· [Volver al índice](#índice)
+
+---
+
+## Bloquear identidades de carga de trabajo desde redes maliciosas
+
+### Objetivo
+
+Bloquea nuevas solicitudes de token de los principales de servicio incluidos
+cuando proceden de ubicaciones con nombre que contienen direcciones IP o rangos
+confirmados como maliciosos.
+
+**Uso previsto:** Contención del plano de aplicaciones.
+
+**Referencia en DART:** App Plane Containment —
+`Block Malicious Workload Identity Network Access`.
+
+### Pasos
+
+1. Ir a <https://entra.microsoft.com>
+2. Entra ID → Protection → Conditional Access → Policies
+3. **New policy**
+4. Name: **Bloquear identidades de carga de trabajo desde redes maliciosas**
+5. Workload identities: seleccionar directamente los principales de servicio
+   propios compatibles y verificar la cobertura indicada en **Configuración**.
+6. Target resources: seleccionar los recursos indicados en **Configuración**.
+7. Conditions → **Network**: incluir únicamente las ubicaciones con nombre que
+   contienen los rangos maliciosos confirmados; no seleccionar **Any location**.
+8. Grant → **Block access** → **Select**
+9. Enable policy: **Report-only**
+10. Revisar las asignaciones y exclusiones → **Create**. No seleccionar **On**
+    antes de completar la validación y obtener la autorización correspondiente.
+
+### Configuración
+
+- Name: Bloquear identidades de carga de trabajo desde redes maliciosas
+- Workload identities: Identidades de carga de trabajo → todos los principales
+  de servicio propios compatibles. Verificar la cobertura efectiva conforme a la
+  sección «Alcance de las identidades de carga de trabajo».
+- Target resources: Todos los recursos.
+- Conditions: **Network**: incluir únicamente las ubicaciones con nombre que
+  contengan direcciones IP o rangos confirmados como maliciosos; no usar **Any
+  location** ni una ubicación corporativa como condición de bloqueo.
+- Grant: Bloquear acceso.
+- Enable policy: **Solo informe (Report-only)** para evaluar el alcance y el
+  impacto; pasar a **Activada (On)** únicamente tras la aprobación
+  correspondiente.
+
+### Validación e impacto
+
+- **Validación:** Comprobar en **Service principal sign-ins** que la política se
+  aplica a las nuevas solicitudes de token procedentes de los rangos incluidos.
+  Utilizar una ubicación de prueba aprobada y confirmar que la política no
+  afecta a las redes operativas autorizadas.
+- **Impacto y dependencias:** Verificar la vigencia de cada indicador y evaluar
+  si las direcciones pertenecen a rangos compartidos. Actualizar la ubicación
+  con nombre cuando cambie la evidencia. Este control no sustituye la rotación
+  de credenciales ni las restricciones en los recursos de destino.
+
+[Referencia de configuración](https://learn.microsoft.com/entra/identity/conditional-access/workload-identity)
+· [Volver al índice](#índice)
+
+---
+
+## Bloquear identidades de carga de trabajo de riesgo alto
+
+### Objetivo
+
+Bloquea nuevas solicitudes de token de los principales de servicio incluidos que
+se clasifican con riesgo alto. Es un control independiente del riesgo del
+usuario y del riesgo de inicio de sesión.
+
+**Uso previsto:** Contención del plano de aplicaciones.
+
+**Referencia en DART:** App Plane Containment —
+`Block Risky Workload Identities`.
+
+### Pasos
+
+1. Ir a <https://entra.microsoft.com>
+2. Entra ID → Protection → Conditional Access → Policies
+3. **New policy**
+4. Name: **Bloquear identidades de carga de trabajo de riesgo alto**
+5. Workload identities: seleccionar directamente los principales de servicio
+   propios compatibles y verificar la cobertura indicada en **Configuración**.
+6. Target resources: seleccionar los recursos indicados en **Configuración**.
+7. Conditions → **Service principal risk**: seleccionar **High**; no configurar
+   **User risk** ni **Sign-in risk**.
+8. Grant → **Block access** → **Select**
+9. Enable policy: **Report-only**
+10. Revisar las asignaciones y exclusiones → **Create**. No seleccionar **On**
+    antes de completar la validación y obtener la autorización correspondiente.
+
+### Configuración
+
+- Name: Bloquear identidades de carga de trabajo de riesgo alto
+- Workload identities: Identidades de carga de trabajo → todos los principales
+  de servicio propios compatibles. Verificar la cobertura efectiva conforme a la
+  sección «Alcance de las identidades de carga de trabajo».
+- Target resources: Todos los recursos.
+- Conditions: **Service principal risk**: **High**. No seleccionar **User risk**
+  ni **Sign-in risk**.
+- Grant: Bloquear acceso.
+- Enable policy: **Solo informe (Report-only)** para evaluar el alcance y el
+  impacto; pasar a **Activada (On)** únicamente tras la aprobación
+  correspondiente.
+
+### Validación e impacto
+
+- **Validación:** Revisar el motivo del riesgo y el resultado de Acceso
+  Condicional en **Service principal sign-ins**. Si no se dispone de un evento
+  de prueba con riesgo alto, registrar la validación como pendiente.
+- **Impacto y dependencias:** Confirmar la licencia Microsoft Entra Workload ID
+  Premium y la disponibilidad de las señales de riesgo. Antes de restablecer el
+  acceso, investigar el incidente, eliminar la persistencia identificada y
+  remediar el riesgo. No reducir el umbral para eludir el proceso de
+  remediación.
+
+[Referencia de configuración](https://learn.microsoft.com/entra/identity/conditional-access/workload-identity)
+· [Volver al índice](#índice)
+
+---
+
+## Bloquear el acceso a Microsoft 365
+
+### Objetivo
+
+Restringe temporalmente el acceso al conjunto aprobado de recursos de
+Microsoft 365. Coordinar su alcance y sus excepciones con
+[Bloquear el acceso a recursos no incluidos en el grupo de aplicaciones de Microsoft 365](#bloquear-el-acceso-a-recursos-no-incluidos-en-el-grupo-de-aplicaciones-de-microsoft-365)
+antes de activar ambas políticas.
+
+**Uso previsto:** Respuesta de emergencia ante una APT; mantener desactivada
+fuera de un incidente autorizado.
+
+**Referencia en DART:** Cloud Identity and Infrastructure Containment.
+
+### Pasos
+
+1. Ir a <https://entra.microsoft.com>
+2. Entra ID → Protection → Conditional Access → Policies
+3. **New policy**
+4. Name: **Bloquear el acceso a Microsoft 365**
+5. Users: configurar **Include** y **Exclude** según la sección
+   **Configuración**, verificando las cuentas break-glass.
+6. Target resources: localizar **Office 365** (nombre del grupo de aplicaciones
+   de Microsoft 365 en el selector) si se usa la agrupación completa;
+   seleccionar el grupo exacto de aplicaciones de Microsoft 365 acordado con
+   [Bloquear el acceso a recursos no incluidos en el grupo de aplicaciones de Microsoft 365](#bloquear-el-acceso-a-recursos-no-incluidos-en-el-grupo-de-aplicaciones-de-microsoft-365).
+7. Grant → **Block access** → **Select**
+8. Enable policy: **Off** fuera de una emergencia autorizada; seleccionar
+   **Report-only** únicamente para la evaluación aprobada.
+9. Revisar las asignaciones y exclusiones → **Create**. No seleccionar **On**
+   antes de completar la validación y obtener la autorización correspondiente.
+
+### Configuración
+
+- Name: Bloquear el acceso a Microsoft 365
+- Users: Todos los usuarios; excluir administradores, cuentas de emergencia y el
+  grupo mínimo de personal clave aprobado por el IC.
+- Target resources: Microsoft 365: conjunto exacto de recursos acordado con
+  [Bloquear el acceso a recursos no incluidos en el grupo de aplicaciones de Microsoft 365](#bloquear-el-acceso-a-recursos-no-incluidos-en-el-grupo-de-aplicaciones-de-microsoft-365).
+  Verificar los componentes y las dependencias de Exchange y Teams. Si se
+  selecciona el conjunto de aplicaciones como una unidad, la exclusión del
+  usuario se aplica a todo ese conjunto dentro de esta política.
+- Conditions: Ninguna condición adicional.
+- Grant: Bloquear acceso.
+- Enable policy: **Desactivada (Off)** fuera de una emergencia autorizada; usar
+  **Solo informe (Report-only)** para evaluar el alcance antes de activarla.
+
+### Validación e impacto
+
+- **Validación:** Comprobar que
+  [Bloquear el acceso a Microsoft 365](#bloquear-el-acceso-a-microsoft-365)
+  bloquea a un usuario sin exclusiones y que no se aplica al personal clave ni a
+  las cuentas de emergencia excluidas. Evaluar las políticas
+  [Bloquear el acceso a Microsoft 365](#bloquear-el-acceso-a-microsoft-365) y
+  [Bloquear el acceso a recursos no incluidos en el grupo de aplicaciones de Microsoft 365](#bloquear-el-acceso-a-recursos-no-incluidos-en-el-grupo-de-aplicaciones-de-microsoft-365)
+  de forma conjunta en el grupo piloto y verificar la disponibilidad de los
+  canales de comunicación aprobados.
+- **Impacto y dependencias:** Una exclusión en
+  [Bloquear el acceso a Microsoft 365](#bloquear-el-acceso-a-microsoft-365) no
+  anula otros bloqueos ni concede acceso por sí sola. Si el conjunto de
+  aplicaciones se selecciona como un único recurso, no describir la exclusión
+  como limitada a Teams y Exchange. Utilizar un canal fuera de banda cuando no
+  se pueda garantizar la comunicación.
+
+[Referencia de configuración](https://learn.microsoft.com/entra/identity/conditional-access/concept-conditional-access-cloud-apps)
+· [Volver al índice](#índice)
+
+---
+
+## Bloquear el acceso a recursos no incluidos en el grupo de aplicaciones de Microsoft 365
+
+### Objetivo
+
+Bloquea el acceso a los recursos no incluidos en el grupo de aplicaciones de
+Microsoft 365 definido en
+[Bloquear el acceso a Microsoft 365](#bloquear-el-acceso-a-microsoft-365). Es
+una medida complementaria y debe evaluarse de forma conjunta con esa política.
+
+**Uso previsto:** Respuesta de emergencia ante una APT; mantener desactivada
+fuera de un incidente autorizado.
+
+**Referencia en DART:** Cloud Identity and Infrastructure Containment.
+
+### Pasos
+
+1. Ir a <https://entra.microsoft.com>
+2. Entra ID → Protection → Conditional Access → Policies
+3. **New policy**
+4. Name: **Bloquear el acceso a recursos no incluidos en el grupo de
+   aplicaciones de Microsoft 365**
+5. Users: configurar **Include** y **Exclude** según la sección
+   **Configuración**, verificando las cuentas break-glass.
+6. Target resources: incluir **All resources** y excluir exactamente el grupo de
+   aplicaciones de Microsoft 365 seleccionado en
+   [Bloquear el acceso a Microsoft 365](#bloquear-el-acceso-a-microsoft-365).
+7. Grant → **Block access** → **Select**
+8. Enable policy: **Off** fuera de una emergencia autorizada; seleccionar
+   **Report-only** únicamente para la evaluación aprobada.
+9. Revisar las asignaciones y exclusiones → **Create**. No seleccionar **On**
+   antes de completar la validación y obtener la autorización correspondiente.
+
+### Configuración
+
+- Name: Bloquear el acceso a recursos no incluidos en el grupo de aplicaciones
+  de Microsoft 365
+- Users: Todos los usuarios; excluir administradores y cuentas de emergencia.
+  Cualquier otra excepción de personal crítico requiere aprobación expresa del
+  IC.
+- Target resources: Todos los recursos **excepto exactamente** el grupo de
+  aplicaciones de Microsoft 365 seleccionado en
+  [Bloquear el acceso a Microsoft 365](#bloquear-el-acceso-a-microsoft-365).
+- Conditions: Ninguna condición adicional.
+- Grant: Bloquear acceso.
+- Enable policy: **Desactivada (Off)** fuera de una emergencia autorizada; usar
+  **Solo informe (Report-only)** para evaluar el alcance antes de activarla.
+
+### Validación e impacto
+
+- **Validación:** Comprobar que se bloquea el acceso de un usuario sin
+  exclusiones a los recursos no incluidos en el ámbito de
+  [Bloquear el acceso a Microsoft 365](#bloquear-el-acceso-a-microsoft-365).
+  Verificar el resultado de
+  [Bloquear el acceso a Microsoft 365](#bloquear-el-acceso-a-microsoft-365) para
+  Microsoft 365, el acceso de un miembro del personal clave sin rol
+  administrativo y el acceso administrativo de recuperación.
+- **Impacto y dependencias:** No activar esta política como sustituto de
+  [Bloquear el acceso a Microsoft 365](#bloquear-el-acceso-a-microsoft-365).
+  Evaluar ambas políticas y sus dependencias de forma conjunta. Si un canal
+  crítico depende de un recurso bloqueado por
+  [Bloquear el acceso a recursos no incluidos en el grupo de aplicaciones de Microsoft 365](#bloquear-el-acceso-a-recursos-no-incluidos-en-el-grupo-de-aplicaciones-de-microsoft-365),
+  resolver esa dependencia antes de la activación y mantener un canal de
+  comunicación alternativo.
+
+[Referencia de configuración](https://learn.microsoft.com/entra/identity/conditional-access/concept-conditional-access-cloud-apps)
+· [Volver al índice](#índice)
+
+---
+
+## Bloquear identidades de carga de trabajo
+
+### Objetivo
+
+Bloquea de forma amplia las nuevas solicitudes de token de los principales de
+servicio incluidos. Puede interrumpir servicios críticos y no revoca por sí sola
+los tokens ya emitidos.
+
+**Uso previsto:** Respuesta de emergencia ante una APT; mantener desactivada
+fuera de un incidente autorizado.
+
+**Referencia en DART:** Cloud Identity and Infrastructure Containment.
+
+### Pasos
+
+1. Ir a <https://entra.microsoft.com>
+2. Entra ID → Protection → Conditional Access → Policies
+3. **New policy**
+4. Name: **Bloquear identidades de carga de trabajo**
+5. Workload identities: seleccionar directamente los principales de servicio
+   propios compatibles y verificar la cobertura indicada en **Configuración**.
+6. Target resources: seleccionar los recursos indicados en **Configuración**.
+7. Conditions: no agregar condiciones de red ni de riesgo; el bloqueo se aplica
+   a los principales de servicio incluidos.
+8. Grant → **Block access** → **Select**
+9. Enable policy: **Off** fuera de una emergencia autorizada; seleccionar
+   **Report-only** únicamente para la evaluación aprobada.
+10. Revisar las asignaciones y exclusiones → **Create**. No seleccionar **On**
+    antes de completar la validación y obtener la autorización correspondiente.
+
+### Configuración
+
+- Name: Bloquear identidades de carga de trabajo
+- Workload identities: Seleccionar todos los principales de servicio propios
+  compatibles con la política. Verificar la cobertura conforme a la sección
+  «Alcance de las identidades de carga de trabajo».
+- Target resources: Todos los recursos.
+- Conditions: Ninguna condición adicional.
+- Grant: Bloquear acceso.
+- Enable policy: **Desactivada (Off)** fuera de una emergencia autorizada; usar
+  **Solo informe (Report-only)** para evaluar el alcance antes de activarla.
+
+### Validación e impacto
+
+- **Validación:** Comprobar que se bloquea una nueva solicitud de token de un
+  principal de servicio del grupo piloto. Verificar, por separado y en los
+  recursos de destino, el uso de tokens emitidos previamente.
+- **Impacto y dependencias:** Puede interrumpir canalizaciones de despliegue y
+  servicios críticos. El bloqueo no sustituye el aislamiento de recursos ni los
+  controles sobre tokens ya emitidos o identidades fuera del ámbito. Acordar con
+  el responsable del servicio cómo gestionar las dependencias y en qué orden
+  restablecerlas.
+
+[Referencia de configuración](https://learn.microsoft.com/entra/identity/conditional-access/workload-identity)
+· [Volver al índice](#índice)
+
 ---
 
 ## Orden recomendado de despliegue
-1. MFA for all users
-2. Phishing-resistant MFA for admins
-3. MFA for risky sign-ins
-4. Block legacy authentication
+
+1. Verificar controles equivalentes de línea base:
+   [Exigir MFA para todos los usuarios](#require-multifactor-authentication-for-all-users),
+   [Exigir MFA resistente al phishing para administradores](#require-phishing-resistant-multifactor-authentication-for-administrators),
+   [Exigir MFA por riesgo medio o alto del inicio de sesión](#require-multifactor-authentication-for-risky-sign-ins)
+   y [Bloquear autenticación heredada](#block-legacy-authentication).
+2. Evaluar las restricciones para usuarios del incidente:
+   [Restringir acceso a ubicaciones corporativas](#restringir-acceso-a-ubicaciones-corporativas),
+   [Bloquear usuarios con riesgo alto](#bloquear-usuarios-con-riesgo-alto),
+   [Bloquear el flujo de código de dispositivo](#bloquear-el-flujo-de-código-de-dispositivo),
+   [Bloquear el acceso a herramientas de Microsoft Graph y Azure Resource Manager](#bloquear-el-acceso-a-herramientas-de-microsoft-graph-y-azure-resource-manager)
+   y
+   [Restringir el registro de información de seguridad](#restringir-el-registro-de-información-de-seguridad),
+   según la evidencia y el impacto.
+3. Evaluar la contención de identidades de carga de trabajo:
+   [Bloquear identidades de carga de trabajo desde redes maliciosas](#bloquear-identidades-de-carga-de-trabajo-desde-redes-maliciosas)
+   y
+   [Bloquear identidades de carga de trabajo de riesgo alto](#bloquear-identidades-de-carga-de-trabajo-de-riesgo-alto),
+   comprobando la cobertura efectiva.
+4. Reservar
+   [Bloquear el acceso a Microsoft 365](#bloquear-el-acceso-a-microsoft-365),
+   [Bloquear el acceso a recursos no incluidos en el grupo de aplicaciones de Microsoft 365](#bloquear-el-acceso-a-recursos-no-incluidos-en-el-grupo-de-aplicaciones-de-microsoft-365)
+   y
+   [Bloquear identidades de carga de trabajo](#bloquear-identidades-de-carga-de-trabajo)
+   para una emergencia autorizada por el IC. Evaluar
+   [Bloquear el acceso a Microsoft 365](#bloquear-el-acceso-a-microsoft-365) y
+   [Bloquear el acceso a recursos no incluidos en el grupo de aplicaciones de Microsoft 365](#bloquear-el-acceso-a-recursos-no-incluidos-en-el-grupo-de-aplicaciones-de-microsoft-365)
+   conjuntamente y mantener las tres en **Off** fuera de ese escenario.
+
+Este orden no exige activar las 14 políticas: seleccionar únicamente los
+controles necesarios y validar las dependencias.
+
+---
+
+## Despliegue y verificación
+
+**Ruta en el portal:** Entra ID → Conditional Access → Policies → New policy.
+
+### 1. Preparación y requisitos previos
+
+Inventariar las políticas vigentes, sus dependencias y sus exclusiones. Si
+existe un control equivalente, verificar su eficacia en lugar de duplicarlo.
+Comprobar, desde un equipo confiable, el acceso de dos cuentas de emergencia y
+la disponibilidad de un canal de comunicación independiente del inquilino de
+Microsoft Entra.
+
+Verificar las licencias indicadas en [Prerrequisitos](#prerrequisitos).
+
+### 2. Evaluación del alcance y del impacto
+
+Utilizar el modo **Solo informe (Report-only)** y revisar los registros de
+inicio de sesión del grupo piloto cuando el ámbito lo admita. Para **User
+actions**, mantener la política desactivada hasta una prueba piloto autorizada;
+este ámbito no admite **Report-only**. **Este modo permite evaluar el resultado
+previsto, pero no aplica los controles de bloqueo.** Incluir en la evaluación
+cuentas de usuario, administrativas y de emergencia, así como las dependencias
+críticas.
+
+Una exclusión en una política no anula los bloqueos establecidos por otra. Si la
+urgencia impide completar el ciclo ordinario de pruebas, documentar la decisión
+y las salvaguardas con el comandante del incidente (IC), conforme al Plan CSIRT.
+
+### 3. Activación y verificación operativa
+
+El IC autoriza los cambios de alto impacto. Mantener las tres políticas de
+emergencia **Desactivadas (Off)** fuera de una emergencia autorizada. Evaluar
+las políticas
+[Bloquear el acceso a Microsoft 365](#bloquear-el-acceso-a-microsoft-365) y
+[Bloquear el acceso a recursos no incluidos en el grupo de aplicaciones de Microsoft 365](#bloquear-el-acceso-a-recursos-no-incluidos-en-el-grupo-de-aplicaciones-de-microsoft-365)
+de forma conjunta, incluido el acceso administrativo y la disponibilidad de las
+comunicaciones.
+
+Activar únicamente los controles necesarios para el incidente. Registrar la hora
+UTC, el identificador de la política, el alcance, las exclusiones, la
+autorización y el resultado observado.
+
+### 4. Recuperación y reversión
+
+Retirar gradualmente las restricciones temporales, con autorización del IC, y
+supervisar el acceso posterior. Conservar los controles permanentes
+equivalentes. Para las identidades de carga de trabajo, correlacionar las
+solicitudes de tokens con la auditoría del recurso de destino: **bloquear nuevas
+solicitudes no revoca, por sí solo, los tokens ya emitidos.**
+
+Cuando se requiera una reversión, restaurar la configuración anterior aprobada
+desde una cuenta administrativa cuyo acceso se haya verificado. Comprobar la
+recuperación del servicio y conservar los controles equivalentes de la línea
+base. Registrar en el expediente del incidente la autorización del IC y la
+evidencia de la reversión.
+
+## Alcance de las identidades de carga de trabajo
+
+DART recomienda incluir todos los **principales de servicio propios** (_service
+principals_) compatibles con estas políticas. Aplicar los siguientes criterios
+de alcance:
+
+- **Asignación:** si el portal no dispone de un selector global aplicable,
+  asignar los principales de servicio directamente y mantener actualizado el
+  inventario. La pertenencia a un grupo no implica que la política se aplique al
+  principal de servicio.
+- **Limitaciones de cobertura:** según
+  [Microsoft Learn](https://learn.microsoft.com/entra/identity/conditional-access/workload-identity),
+  estas políticas no cubren identidades administradas, aplicaciones SaaS de
+  Microsoft o de terceros ni aplicaciones multiinquilino.
+- **Controles complementarios:** para las identidades no cubiertas, aplicar
+  controles sobre el recurso, la aplicación o los permisos, conforme al playbook
+  de respuesta a incidentes.
+- **Ubicaciones con nombre:** son objetos auxiliares de configuración; no
+  constituyen políticas adicionales.
 
 ---
 
 Gol 2026 | Internal Tools
-
-

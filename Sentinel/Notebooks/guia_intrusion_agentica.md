@@ -33,7 +33,7 @@ Este notebook es de **solo lectura**. No aísla equipos, modifica permisos, revo
 4. Investigar XDR, AuditLogs y Defender for Cloud; correlacionar únicamente identificadores verificados.
 5. Revisar actividad posterior a la contención y documentar las limitaciones.
 
-Aplicar el [playbook de intrusión agéntica](../../IR/Playbooks/Playbook%20IR%20-%20Intrusion%20Agentica.md), el [Plan CSIRT](../../IR/Plan%20de%20Respuesta%20a%20Incidentes%20CSIRT.md) y la [guía de Acceso Condicional](../../EntraID/Politicas/Intrusion%20Agentica/Acceso%20Condicional%20para%20intrusi%C3%B3n%20ag%C3%A9ntica.md).
+Aplicar el [playbook de intrusión agéntica](../../IR/Playbooks/Playbook%20IR%20-%20Intrusion%20Agentica.md), el [Plan CSIRT](../../IR/Plan%20de%20Respuesta%20a%20Incidentes%20CSIRT.md) y la [guía de Acceso Condicional](../../EntraID/Politicas/Politica%20de%20Acceso%20Condicional.md).
 
 ## 1. Preparación y configuración
 
