@@ -1,6 +1,6 @@
-# Notebooks de investigacion DHCP y DNS para Microsoft Sentinel
+# Notebooks de investigacion para Microsoft Sentinel y Defender XDR
 
-Esta carpeta contiene notebooks de Jupyter para investigar eventos DHCP y DNS de Windows Server almacenados en Microsoft Sentinel. Los notebooks complementan las consultas KQL, las reglas analiticas y la guia operativa del proyecto; no reemplazan el triaje ni el registro de evidencias en el incidente.
+Esta carpeta contiene notebooks de Jupyter para investigar eventos DHCP y DNS de Windows Server almacenados en Microsoft Sentinel, y un notebook para investigar una posible intrusion agentica con Defender XDR, AuditLogs y alertas de Microsoft Defender for Cloud. Los notebooks complementan las consultas KQL, las reglas analiticas y la guia operativa del proyecto; no reemplazan el triaje ni el registro de evidencias en el incidente.
 
 ## Objetivo
 
@@ -19,7 +19,7 @@ Con estos notebooks se puede:
 
 | Elemento | Contenido |
 | --- | --- |
-| Ocho archivos `.ipynb` | Investigaciones guiadas por IP, dispositivo, tunelizacion DNS, DGA/NXDOMAIN, equipos nuevos, dominios raros, linea base y relaciones entre entidades. |
+| Nueve archivos `.ipynb` | Ocho investigaciones DHCP/DNS y una investigacion de intrusion agentica con fuentes diferenciadas de Defender XDR y Sentinel. |
 | `common/kql_reference.md` | Referencia rapida de las funciones KQL que utilizan los notebooks. |
 | `config.sample.json` | Plantilla para indicar el workspace, tenant y periodo de consulta predeterminado. No contiene credenciales. |
 | `requirements.txt` | Dependencias Python sugeridas para ejecutar y visualizar los resultados. |
@@ -36,7 +36,7 @@ Los notebooks son plantillas operativas: antes de ejecutarlos se deben configura
 - Permisos de lectura sobre el area de trabajo.
 - Acceso a Microsoft Sentinel Notebooks o un entorno Jupyter equivalente.
 
-### Funciones KQL requeridas
+### Funciones KQL requeridas para los notebooks DHCP/DNS
 
 Publicar primero estas funciones del repositorio:
 
@@ -60,6 +60,19 @@ Instalar los paquetes de `requirements.txt` segun el entorno donde se ejecuten l
 | `06_dominios_raros.ipynb` | Encontrar dominios de baja prevalencia y los hosts que los consultaron. |
 | `07_linea_base_dns_servidor.ipynb` | Construir linea base de volumen DNS por servidor o controlador de dominio. |
 | `08_grafo_ip_mac_host_dominio.ipynb` | Visualizar relaciones entre IP, MAC, host y dominio. |
+| [`09_investigacion_intrusion_agentica.ipynb`](09_investigacion_intrusion_agentica.ipynb) | Investigar procesos y archivos de IIS, identidades de carga, cambios en AuditLogs, alertas de Defender for Cloud y actividad posterior a la contencion. |
+
+## Investigacion de intrusion agentica
+
+El notebook 09 es independiente de las funciones DHCP/DNS. Se entrega sin resultados, en modo de vista previa y sin conexiones automaticas. Contiene consultas KQL de solo lectura y ejecucion opcional mediante MSTICPy:
+
+- **Defender XDR:** Advanced Hunting para alertas, procesos, archivos, red, vulnerabilidades e identidades de carga. No requiere que estas tablas esten ingeridas en Sentinel.
+- **Sentinel:** `AuditLogs` para cambios de identidad y `SecurityAlert` para alertas de **Microsoft Defender for Cloud**, no Defender for Cloud Apps. Incluye descubrimiento de los nombres reales de producto.
+- **Fuentes complementarias:** `AzureActivity`, `AADServicePrincipalSignInLogs` y `AZKVAuditLogs`, sujetas a conectores y diagnosticos habilitados.
+- **Ejecucion opcional:** configurar MSTICPy fuera del repositorio y usar una version que admita `M365DGraph`; se rechaza el reemplazo silencioso por MDE. Para XDR, revisar `ThreatHunting.Read.All`, consentimiento y roles. Para Sentinel, verificar permisos de consulta sobre el area de trabajo y cada tabla.
+- **Validacion:** comprobar cobertura, frescura y esquema; distinguir consultas fallidas de consultas sin coincidencias. Las consultas de actividad posterior a la contencion requieren la hora UTC y el identificador de objeto del principal de servicio.
+
+Los hallazgos no atribuyen la actividad a ARTEX ni prueban el uso de IA. Contrastar con el [playbook de intrusion agentica](../../IR/Playbooks/Playbook%20IR%20-%20Intrusion%20Agentica.md) y preservar la evidencia fuera del repositorio. Antes de guardar el notebook, borrar cualquier salida sensible.
 
 ## Orden recomendado de uso
 
