@@ -41,11 +41,10 @@ Referencias de terminología: [identidades de carga de trabajo](https://learn.mi
 
 ---
 
-<a id="exigir-mfa-para-todos-los-usuarios"></a>
-
 ## Exigir MFA para todos los usuarios
 
 ### Objetivo
+
 Exige autenticación multifactor (MFA) a los usuarios incluidos. Es un control de línea base para reducir el riesgo asociado al uso de credenciales robadas.
 
 **Uso previsto:** Control de línea base.
@@ -53,7 +52,8 @@ Exige autenticación multifactor (MFA) a los usuarios incluidos. Es un control d
 **Referencia en DART:** Cloud Identity and Infrastructure Containment.
 
 ### Pasos
-1. Ir a https://entra.microsoft.com
+
+1. Ir a <https://entra.microsoft.com>
 2. Entra ID → Protection → Conditional Access
 3. **Create new policy from template**
 4. Categoría: **Secure foundation**
@@ -62,6 +62,7 @@ Exige autenticación multifactor (MFA) a los usuarios incluidos. Es un control d
 7. Review + Create
 
 ### Configuración
+
 - Name: Exigir MFA para todos los usuarios
 - Users: Todos los usuarios; excluir cuentas de emergencia verificadas.
 - Target resources: Todos los recursos.
@@ -78,11 +79,10 @@ Exige autenticación multifactor (MFA) a los usuarios incluidos. Es un control d
 
 ---
 
-<a id="exigir-mfa-resistente-al-phishing-para-administradores"></a>
-
 ## Exigir MFA resistente al phishing para administradores
 
 ### Objetivo
+
 Exige un método de autenticación multifactor resistente al phishing a los administradores incluidos, para proteger las funciones con mayor impacto sobre el inquilino.
 
 **Uso previsto:** Control prioritario de línea base.
@@ -90,7 +90,8 @@ Exige un método de autenticación multifactor resistente al phishing a los admi
 **Referencia en DART:** Cloud Identity and Infrastructure Containment.
 
 ### Pasos
-1. Ir a https://entra.microsoft.com
+
+1. Ir a <https://entra.microsoft.com>
 2. Entra ID → Protection → Conditional Access
 3. **Create new policy from template**
 4. Categoría: **Protect administrators**
@@ -99,6 +100,7 @@ Exige un método de autenticación multifactor resistente al phishing a los admi
 7. Review + Create
 
 ### Configuración
+
 - Name: Exigir MFA resistente al phishing para administradores
 - Users: Roles de directorio administrativos aplicables; usar grupos administrados para cubrir perfiles no incluidos en la selección de roles. Excluir cuentas de emergencia.
 - Target resources: Todos los recursos.
@@ -115,11 +117,10 @@ Exige un método de autenticación multifactor resistente al phishing a los admi
 
 ---
 
-<a id="restringir-acceso-a-ubicaciones-corporativas"></a>
-
 ## Restringir acceso a ubicaciones corporativas
 
 ### Objetivo
+
 Limita el acceso a los recursos protegidos a las ubicaciones con nombre corporativas aprobadas. En GOL, su aplicación se circunscribe al conjunto de usuarios y recursos previamente acordado.
 
 **Uso previsto:** Restricción de contención con alcance previamente acordado.
@@ -127,7 +128,8 @@ Limita el acceso a los recursos protegidos a las ubicaciones con nombre corporat
 **Referencia en DART:** Cloud Identity and Infrastructure Containment.
 
 ### Pasos
-1. Ir a https://entra.microsoft.com
+
+1. Ir a <https://entra.microsoft.com>
 2. Entra ID → Protection → Conditional Access → Policies
 3. **New policy**
 4. Name: **Restringir acceso a ubicaciones corporativas**
@@ -139,6 +141,7 @@ Limita el acceso a los recursos protegidos a las ubicaciones con nombre corporat
 10. Revisar las asignaciones y exclusiones → **Create**. No seleccionar **On** antes de completar la validación y obtener la autorización correspondiente.
 
 ### Configuración
+
 - Name: Restringir acceso a ubicaciones corporativas
 - Users: Usuarios y grupos protegidos aprobados por el IC; excluir cuentas de emergencia verificadas.
 - Target resources: Recursos definidos para el ámbito afectado; ampliar a todos los recursos únicamente con aprobación explícita.
@@ -155,11 +158,10 @@ Limita el acceso a los recursos protegidos a las ubicaciones con nombre corporat
 
 ---
 
-<a id="bloquear-autenticación-heredada"></a>
-
 ## Bloquear autenticación heredada
 
 ### Objetivo
+
 Bloquea los clientes que utilizan autenticación heredada. Este filtro no incluye a los clientes que utilizan autenticación moderna.
 
 **Uso previsto:** Control de línea base.
@@ -167,7 +169,8 @@ Bloquea los clientes que utilizan autenticación heredada. Este filtro no incluy
 **Referencia en DART:** Cloud Identity and Infrastructure Containment.
 
 ### Pasos
-1. Ir a https://entra.microsoft.com
+
+1. Ir a <https://entra.microsoft.com>
 2. Entra ID → Protection → Conditional Access
 3. **Create new policy from template**
 4. Categoría: **Secure foundation**
@@ -176,6 +179,7 @@ Bloquea los clientes que utilizan autenticación heredada. Este filtro no incluy
 7. Review + Create
 
 ### Configuración
+
 - Name: Bloquear autenticación heredada
 - Users: Todos los usuarios; excluir las cuentas de emergencia de acuerdo con la línea base GOL, sin habilitarles por ello protocolos heredados.
 - Target resources: Todos los recursos.
@@ -192,11 +196,10 @@ Bloquea los clientes que utilizan autenticación heredada. Este filtro no incluy
 
 ---
 
-<a id="exigir-mfa-por-riesgo-medio-o-alto-del-inicio-de-sesión"></a>
-
 ## Exigir MFA por riesgo medio o alto del inicio de sesión
 
 ### Objetivo
+
 Exige MFA cuando Microsoft Entra ID Protection clasifica el inicio de sesión como de riesgo medio o alto. Evalúa el evento de autenticación, no el riesgo acumulado de la cuenta.
 
 **Uso previsto:** Contención basada en el riesgo del inicio de sesión (Entra ID Protection).
@@ -204,7 +207,8 @@ Exige MFA cuando Microsoft Entra ID Protection clasifica el inicio de sesión co
 **Referencia en DART:** Cloud Identity and Infrastructure Containment.
 
 ### Pasos
-1. Ir a https://entra.microsoft.com
+
+1. Ir a <https://entra.microsoft.com>
 2. Entra ID → Protection → Conditional Access
 3. **Create new policy from template**
 4. Categoría: **Emerging threats**
@@ -213,6 +217,7 @@ Exige MFA cuando Microsoft Entra ID Protection clasifica el inicio de sesión co
 7. Review + Create
 
 ### Configuración
+
 - Name: Exigir MFA por riesgo medio o alto del inicio de sesión
 - Users: Todos los usuarios; excluir cuentas de emergencia verificadas.
 - Target resources: Todos los recursos.
@@ -229,11 +234,10 @@ Exige MFA cuando Microsoft Entra ID Protection clasifica el inicio de sesión co
 
 ---
 
-<a id="bloquear-usuarios-con-riesgo-alto"></a>
-
 ## Bloquear usuarios con riesgo alto
 
 ### Objetivo
+
 Bloquea a los usuarios clasificados con riesgo alto durante la contención activa. Durante la recuperación, sustituir el bloqueo por el control de remediación aprobado.
 
 **Uso previsto:** Contención activa basada en el riesgo del usuario (Entra ID Protection).
@@ -241,7 +245,8 @@ Bloquea a los usuarios clasificados con riesgo alto durante la contención activ
 **Referencia en DART:** Cloud Identity and Infrastructure Containment.
 
 ### Pasos
-1. Ir a https://entra.microsoft.com
+
+1. Ir a <https://entra.microsoft.com>
 2. Entra ID → Protection → Conditional Access → Policies
 3. **New policy**
 4. Name: **Bloquear usuarios con riesgo alto**
@@ -253,6 +258,7 @@ Bloquea a los usuarios clasificados con riesgo alto durante la contención activ
 10. Revisar las asignaciones y exclusiones → **Create**. No seleccionar **On** antes de completar la validación y obtener la autorización correspondiente.
 
 ### Configuración
+
 - Name: Bloquear usuarios con riesgo alto
 - Users: Todos los usuarios; excluir cuentas de emergencia verificadas y monitorizar su uso.
 - Target resources: Todos los recursos.
@@ -269,11 +275,10 @@ Bloquea a los usuarios clasificados con riesgo alto durante la contención activ
 
 ---
 
-<a id="bloquear-el-flujo-de-código-de-dispositivo"></a>
-
 ## Bloquear el flujo de código de dispositivo
 
 ### Objetivo
+
 Bloquea el flujo de código de dispositivo. Mantiene únicamente las excepciones aprobadas para identidades cuya dependencia de ese flujo esté verificada.
 
 **Uso previsto:** Restricción de contención.
@@ -281,7 +286,8 @@ Bloquea el flujo de código de dispositivo. Mantiene únicamente las excepciones
 **Referencia en DART:** Cloud Identity and Infrastructure Containment.
 
 ### Pasos
-1. Ir a https://entra.microsoft.com
+
+1. Ir a <https://entra.microsoft.com>
 2. Entra ID → Protection → Conditional Access → Policies
 3. **New policy**
 4. Name: **Bloquear el flujo de código de dispositivo**
@@ -293,6 +299,7 @@ Bloquea el flujo de código de dispositivo. Mantiene únicamente las excepciones
 10. Revisar las asignaciones y exclusiones → **Create**. No seleccionar **On** antes de completar la validación y obtener la autorización correspondiente.
 
 ### Configuración
+
 - Name: Bloquear el flujo de código de dispositivo
 - Users: Todos los usuarios. Excluir cuentas de emergencia y las identidades identificadas y autorizadas que dependan del flujo de código de dispositivo, como las cuentas de recurso de Microsoft Teams Rooms cuya dependencia se haya comprobado.
 - Target resources: Todos los recursos.
@@ -309,11 +316,10 @@ Bloquea el flujo de código de dispositivo. Mantiene únicamente las excepciones
 
 ---
 
-<a id="bloquear-el-acceso-a-herramientas-de-microsoft-graph-y-azure-resource-manager"></a>
-
 ## Bloquear el acceso a herramientas de Microsoft Graph y Azure Resource Manager
 
 ### Objetivo
+
 Restringe el acceso a los tres recursos de la figura 2 de DART, incluido Azure Resource Manager. No constituye un bloqueo general de Microsoft Graph ni sustituye los controles sobre identidades de carga de trabajo.
 
 **Uso previsto:** Contención de alto impacto, sujeta a la verificación de los recursos de la figura 2 de DART.
@@ -321,7 +327,8 @@ Restringe el acceso a los tres recursos de la figura 2 de DART, incluido Azure R
 **Referencia en DART:** Cloud Identity and Infrastructure Containment.
 
 ### Pasos
-1. Ir a https://entra.microsoft.com
+
+1. Ir a <https://entra.microsoft.com>
 2. Entra ID → Protection → Conditional Access → Policies
 3. **New policy**
 4. Name: **Bloquear el acceso a herramientas de Microsoft Graph y Azure Resource Manager**
@@ -332,6 +339,7 @@ Restringe el acceso a los tres recursos de la figura 2 de DART, incluido Azure R
 9. Revisar las asignaciones y exclusiones → **Create**. No seleccionar **On** antes de completar la validación y obtener la autorización correspondiente.
 
 ### Configuración
+
 - Name: Bloquear el acceso a herramientas de Microsoft Graph y Azure Resource Manager
 - Users: La figura incluye a todos los usuarios. En GOL, excluir las cuentas de emergencia verificadas; cualquier exclusión adicional requiere revisión del IC.
 - Target resources: Seleccionar exactamente los tres recursos de la tabla siguiente. Verificar su `appId` en el inquilino y la aplicación efectiva de la política.
@@ -358,11 +366,10 @@ La figura presenta el identificador de Graph Explorer de forma truncada. Verific
 
 ---
 
-<a id="restringir-el-registro-de-información-de-seguridad"></a>
-
 ## Restringir el registro de información de seguridad
 
 ### Objetivo
+
 Restringe el registro de información de seguridad a ubicaciones de red aprobadas. El destino de la política es la acción de registro, no el acceso general a las aplicaciones.
 
 **Uso previsto:** Restricción de contención.
@@ -370,7 +377,8 @@ Restringe el registro de información de seguridad a ubicaciones de red aprobada
 **Referencia en DART:** Cloud Identity and Infrastructure Containment.
 
 ### Pasos
-1. Ir a https://entra.microsoft.com
+
+1. Ir a <https://entra.microsoft.com>
 2. Entra ID → Protection → Conditional Access → Policies
 3. **New policy**
 4. Name: **Restringir el registro de información de seguridad**
@@ -381,6 +389,7 @@ Restringe el registro de información de seguridad a ubicaciones de red aprobada
 9. Revisar las asignaciones y exclusiones → **Create**. Seleccionar **On** únicamente para una prueba piloto o activación autorizada, tras verificar el alcance y el acceso de emergencia.
 
 ### Configuración
+
 - Name: Restringir el registro de información de seguridad
 - Users: Todos los usuarios incluidos en el ámbito del incidente; proteger las cuentas de emergencia y verificar el proceso de incorporación de usuarios nuevos e invitados.
 - Target resources: **User actions** → **Register security information**; no seleccionar todos los recursos.
@@ -397,11 +406,10 @@ Restringe el registro de información de seguridad a ubicaciones de red aprobada
 
 ---
 
-<a id="bloquear-identidades-de-carga-de-trabajo-desde-redes-maliciosas"></a>
-
 ## Bloquear identidades de carga de trabajo desde redes maliciosas
 
 ### Objetivo
+
 Bloquea nuevas solicitudes de token de los principales de servicio incluidos cuando proceden de ubicaciones con nombre que contienen direcciones IP o rangos confirmados como maliciosos.
 
 **Uso previsto:** Contención del plano de aplicaciones.
@@ -409,7 +417,8 @@ Bloquea nuevas solicitudes de token de los principales de servicio incluidos cua
 **Referencia en DART:** App Plane Containment — `Block Malicious Workload Identity Network Access`.
 
 ### Pasos
-1. Ir a https://entra.microsoft.com
+
+1. Ir a <https://entra.microsoft.com>
 2. Entra ID → Protection → Conditional Access → Policies
 3. **New policy**
 4. Name: **Bloquear identidades de carga de trabajo desde redes maliciosas**
@@ -421,6 +430,7 @@ Bloquea nuevas solicitudes de token de los principales de servicio incluidos cua
 10. Revisar las asignaciones y exclusiones → **Create**. No seleccionar **On** antes de completar la validación y obtener la autorización correspondiente.
 
 ### Configuración
+
 - Name: Bloquear identidades de carga de trabajo desde redes maliciosas
 - Workload identities: Identidades de carga → todos los principales de servicio propios compatibles. Verificar la cobertura efectiva conforme a la sección «Alcance de las identidades de carga de trabajo».
 - Target resources: Todos los recursos.
@@ -437,11 +447,10 @@ Bloquea nuevas solicitudes de token de los principales de servicio incluidos cua
 
 ---
 
-<a id="bloquear-identidades-de-carga-de-trabajo-de-riesgo-alto"></a>
-
 ## Bloquear identidades de carga de trabajo de riesgo alto
 
 ### Objetivo
+
 Bloquea nuevas solicitudes de token de los principales de servicio incluidos que se clasifican con riesgo alto. Es un control independiente del riesgo del usuario y del riesgo de inicio de sesión.
 
 **Uso previsto:** Contención del plano de aplicaciones.
@@ -449,7 +458,8 @@ Bloquea nuevas solicitudes de token de los principales de servicio incluidos que
 **Referencia en DART:** App Plane Containment — `Block Risky Workload Identities`.
 
 ### Pasos
-1. Ir a https://entra.microsoft.com
+
+1. Ir a <https://entra.microsoft.com>
 2. Entra ID → Protection → Conditional Access → Policies
 3. **New policy**
 4. Name: **Bloquear identidades de carga de trabajo de riesgo alto**
@@ -461,6 +471,7 @@ Bloquea nuevas solicitudes de token de los principales de servicio incluidos que
 10. Revisar las asignaciones y exclusiones → **Create**. No seleccionar **On** antes de completar la validación y obtener la autorización correspondiente.
 
 ### Configuración
+
 - Name: Bloquear identidades de carga de trabajo de riesgo alto
 - Workload identities: Identidades de carga → todos los principales de servicio propios compatibles. Verificar la cobertura efectiva conforme a la sección «Alcance de las identidades de carga de trabajo».
 - Target resources: Todos los recursos.
@@ -477,11 +488,10 @@ Bloquea nuevas solicitudes de token de los principales de servicio incluidos que
 
 ---
 
-<a id="bloquear-el-acceso-a-microsoft-365"></a>
-
 ## Bloquear el acceso a Microsoft 365
 
 ### Objetivo
+
 Restringe temporalmente el acceso al conjunto aprobado de recursos de Microsoft 365. Coordinar su alcance y sus excepciones con [Bloquear el acceso a recursos no incluidos en el grupo de aplicaciones de Microsoft 365](#bloquear-el-acceso-a-recursos-no-incluidos-en-el-grupo-de-aplicaciones-de-microsoft-365) antes de activar ambas políticas.
 
 **Uso previsto:** Respuesta de emergencia ante una APT; mantener desactivada fuera de un incidente autorizado.
@@ -489,7 +499,8 @@ Restringe temporalmente el acceso al conjunto aprobado de recursos de Microsoft 
 **Referencia en DART:** Cloud Identity and Infrastructure Containment.
 
 ### Pasos
-1. Ir a https://entra.microsoft.com
+
+1. Ir a <https://entra.microsoft.com>
 2. Entra ID → Protection → Conditional Access → Policies
 3. **New policy**
 4. Name: **Bloquear el acceso a Microsoft 365**
@@ -500,6 +511,7 @@ Restringe temporalmente el acceso al conjunto aprobado de recursos de Microsoft 
 9. Revisar las asignaciones y exclusiones → **Create**. No seleccionar **On** antes de completar la validación y obtener la autorización correspondiente.
 
 ### Configuración
+
 - Name: Bloquear el acceso a Microsoft 365
 - Users: Todos los usuarios; excluir administradores, cuentas de emergencia y el grupo mínimo de personal clave aprobado por el IC.
 - Target resources: Microsoft 365: conjunto exacto de recursos acordado con [Bloquear el acceso a recursos no incluidos en el grupo de aplicaciones de Microsoft 365](#bloquear-el-acceso-a-recursos-no-incluidos-en-el-grupo-de-aplicaciones-de-microsoft-365). Verificar los componentes y las dependencias de Exchange y Teams. Si se selecciona el conjunto de aplicaciones como una unidad, la exclusión del usuario se aplica a todo ese conjunto dentro de esta política.
@@ -516,11 +528,10 @@ Restringe temporalmente el acceso al conjunto aprobado de recursos de Microsoft 
 
 ---
 
-<a id="bloquear-el-acceso-a-recursos-no-incluidos-en-el-grupo-de-aplicaciones-de-microsoft-365"></a>
-
 ## Bloquear el acceso a recursos no incluidos en el grupo de aplicaciones de Microsoft 365
 
 ### Objetivo
+
 Bloquea el acceso a los recursos no incluidos en el grupo de aplicaciones de Microsoft 365 definido en [Bloquear el acceso a Microsoft 365](#bloquear-el-acceso-a-microsoft-365). Es una medida complementaria y debe evaluarse de forma conjunta con esa política.
 
 **Uso previsto:** Respuesta de emergencia ante una APT; mantener desactivada fuera de un incidente autorizado.
@@ -528,7 +539,8 @@ Bloquea el acceso a los recursos no incluidos en el grupo de aplicaciones de Mic
 **Referencia en DART:** Cloud Identity and Infrastructure Containment.
 
 ### Pasos
-1. Ir a https://entra.microsoft.com
+
+1. Ir a <https://entra.microsoft.com>
 2. Entra ID → Protection → Conditional Access → Policies
 3. **New policy**
 4. Name: **Bloquear el acceso a recursos no incluidos en el grupo de aplicaciones de Microsoft 365**
@@ -539,6 +551,7 @@ Bloquea el acceso a los recursos no incluidos en el grupo de aplicaciones de Mic
 9. Revisar las asignaciones y exclusiones → **Create**. No seleccionar **On** antes de completar la validación y obtener la autorización correspondiente.
 
 ### Configuración
+
 - Name: Bloquear el acceso a recursos no incluidos en el grupo de aplicaciones de Microsoft 365
 - Users: Todos los usuarios; excluir administradores y cuentas de emergencia. Cualquier otra excepción de personal crítico requiere aprobación expresa del IC.
 - Target resources: Todos los recursos **excepto exactamente** el grupo de aplicaciones de Microsoft 365 seleccionado en [Bloquear el acceso a Microsoft 365](#bloquear-el-acceso-a-microsoft-365).
@@ -555,11 +568,10 @@ Bloquea el acceso a los recursos no incluidos en el grupo de aplicaciones de Mic
 
 ---
 
-<a id="bloquear-identidades-de-carga-de-trabajo"></a>
-
 ## Bloquear identidades de carga de trabajo
 
 ### Objetivo
+
 Bloquea de forma amplia las nuevas solicitudes de token de los principales de servicio incluidos. Puede interrumpir servicios críticos y no revoca por sí sola los tokens ya emitidos.
 
 **Uso previsto:** Respuesta de emergencia ante una APT; mantener desactivada fuera de un incidente autorizado.
@@ -567,7 +579,8 @@ Bloquea de forma amplia las nuevas solicitudes de token de los principales de se
 **Referencia en DART:** Cloud Identity and Infrastructure Containment.
 
 ### Pasos
-1. Ir a https://entra.microsoft.com
+
+1. Ir a <https://entra.microsoft.com>
 2. Entra ID → Protection → Conditional Access → Policies
 3. **New policy**
 4. Name: **Bloquear identidades de carga de trabajo**
@@ -579,6 +592,7 @@ Bloquea de forma amplia las nuevas solicitudes de token de los principales de se
 10. Revisar las asignaciones y exclusiones → **Create**. No seleccionar **On** antes de completar la validación y obtener la autorización correspondiente.
 
 ### Configuración
+
 - Name: Bloquear identidades de carga de trabajo
 - Workload identities: Seleccionar todos los principales de servicio propios compatibles con la política. Verificar la cobertura conforme a la sección «Alcance de las identidades de carga de trabajo».
 - Target resources: Todos los recursos.
