@@ -18,10 +18,11 @@
     Any failed check returns BLOCKED without changing configurations, deleting keys or restarting IIS.
     Missing/unreadable prerequisites return ERROR. Verification runs again before confirmed rotation.
 
+    Rotation authorization:
+      Without -RotateKeys, report only: never rotate, restart IIS or ask to rotate.
+      With -RotateKeys, verify and rotate only passing targets after the safety confirmation.
+      -Apply is a compatibility alias for -RotateKeys. The Apply environment variable is ignored.
     Local environment variables (explicit command-line options take precedence):
-      Apply = false   report only, without prompting.
-      Apply = true    verify and, if every requirement passes, rotate after the safety confirmation.
-      Apply unset     ask in an interactive console; report only in remoting/non-interactive execution.
       KeyMode         Remove (default) or Replace. Invalid values return ERROR.
       Force = true    repeat a previously recorded rotation; never bypass verification.
       ResultUDF       1..30 writes the result to a Datto UDF, including report-only/blocked results.
@@ -36,9 +37,9 @@
       contacting servers; duplicate names are processed once, case-insensitively. No passwords belong in CSV.
       Targets are processed sequentially using the Microsoft.PowerShell WinRM endpoint. This file's content
       is sent to each target; it need not be copied there. CSV mode never falls back to local rotation.
-      Without -Apply it reports only, regardless of local or remote Apply environment variables.
-      With -Apply it asks once before processing the batch; -Confirm:$false explicitly suppresses this prompt.
-      -WhatIf with -Apply performs no remote work. Optional -Credential supplies an in-memory PSCredential;
+      Without -RotateKeys it reports only, regardless of local or remote Apply environment variables.
+      With -RotateKeys it asks once before processing the batch; -Confirm:$false explicitly suppresses this prompt.
+      -WhatIf with -RotateKeys performs no remote work. Optional -Credential supplies an in-memory PSCredential;
       otherwise the current account is used. -UseSSL selects HTTPS. -OutputCsv exports a summary.
       Each target emits a structured result with its OS profile, checks, status, detail and backup location.
       Connection/execution failures produce ERROR and processing continues; there are no automatic retries.
@@ -53,44 +54,69 @@
     Replace does not synchronize a web farm. Rotation interrupts IIS and invalidates sessions/ViewState.
     Data encrypted with old keys may become unreadable. Obtain application-owner approval first.
 
-    Known operational limitations: no automatic rollback, no backup of deleted
-    auto-generated registry keys, and no complete resolution of machine.config, configSource or effective
-    inherited keys. Configurations are saved before IIS stops, so failures may leave partial changes.
+    Original-key evidence is mandatory when rotating:
+      Protected backups and evidence are saved under %ProgramData%\IISKeyRotate\Runs\<unique-run>.
+      Before stopping IIS or changing any key, every discovered site/application/virtual-directory and
+      machine-wide web.config is copied in full, even when it contains no explicit machineKey.
+      Each copy is compared to its source with SHA-256. Failure aborts rotation.
+      The result's BackupFiles lists original paths, backup paths and hashes; keep these for manual recovery.
+      Evidence\config-*.dpapi contains each original configuration, including explicit machine keys.
+      Evidence\registry-originals.dpapi contains the captured AutoGenKey* values from HKLM/HKU, with account
+      SID, registry view, path, value name, original registry kind and value. Unloaded profiles are inspected.
+      Evidence\manifest.json contains source paths, metadata and SHA-256 hashes, never key values.
+      DPAPI LocalMachine encryption requires the original server to decrypt. Administrators/SYSTEM-only
+      directory permissions are checked. Do not copy these files to untrusted systems or commit them.
+      All snapshots are saved and verified before the first configuration change or registry-key deletion.
+      IIS is stopped for consistent capture of its generated keys. Failure to save evidence aborts rotation
+      and IIS restart is attempted. Preserve the entire run directory and protect the original server's
+      recovery material; copying DPAPI files alone to another machine does not make them recoverable.
+      Normal configuration backups also contain plaintext secrets, but stay in the same protected run directory.
+      Evidence covers discovered configurations and the registry locations used by this script, not every
+      effective application key. Retention/deletion must be handled by the operator.
+
+    Individual execution creates an action log in %ProgramData%\IISKeyRotate\Logs\<unique-run>.jsonl.
+    Each JSON line records UTC time, server, action and detail: verification results, original snapshots,
+    IIS stop/start, configuration changes, key deletion and final outcome. No key/password values are logged.
+    A custom -LogPath must be a new file in an existing private directory owned by the caller,
+    Administrators or SYSTEM, with protected Administrators/SYSTEM-only grants. Existing logs are not overwritten.
+    Log failures are surfaced and abort further work. Diagnostic mode may create logs but never rotates keys.
+    PassThru suppresses the automatic log (as used by CSV mode); explicitly supply LogPath to log structured
+    individual execution. CSV summaries include the remote Evidence manifest path, not original key values.
+
+    Known operational limitations: no automatic rollback and no complete resolution of machine.config,
+    configSource or effective inherited keys. Failures after the first mutation may leave partial changes.
     Encrypted/unreadable inventory entries and unresolved pool accounts block this script.
     Backup ACL command success is checked, but operators must still verify permissions and recovery.
     DONE means no reported rotation error, not that every effective key or application was validated.
 
     Exit codes: DONE/ALREADY_DONE 0, FAILED 1, BLOCKED 2, OUT_OF_SCOPE 3, ERROR 4, REPORT_ONLY 6.
 .EXAMPLE
-    $env:Apply = 'false'
     $env:Force = 'false'
     $env:ResultUDF = ''
-    & 'C:\Scripts\TestRotate.ps1'
+    & 'C:\Scripts\TestRotate-IISMachineKey.ps1'
 
     Verify and inventory without rotating.
     A Server 2016 .NET 2.0 version of 2.0.50727.8990 is BLOCKED by the selected VEX floor.
 .EXAMPLE
-    $env:Apply = 'true'
     $env:Force = 'false'
     $env:ResultUDF = ''
-    $env:KeyMode = 'Remove'
-    & 'C:\Scripts\TestRotate.ps1'
+    & 'C:\Scripts\TestRotate-IISMachineKey.ps1' -RotateKeys -KeyMode Remove
 
     After application-owner approval, verify and rotate only if all checks pass.
     The safety confirmation can be explicitly suppressed with -Confirm:$false.
 .NOTES
-    Version 1.1, 2026-12-30. OS/runtime-specific strict verification and sequential CSV remoting.
+    Version 1.2, 2026-12-30. Explicit -RotateKeys authorization and protected original-key evidence.
     Baselines are dated minimums, not proof of current patch compliance or application compatibility.
     Windows fixes: https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-145705
     NET Framework fixes: https://learn.microsoft.com/dotnet/framework/release-notes/2026/12-08-december-cumulative-update
     Release detection: https://learn.microsoft.com/dotnet/framework/install/how-to-determine-which-versions-are-installed
 .EXAMPLE
-    & 'C:\Scripts\TestRotate.ps1' -CsvPath 'C:\Scripts\servers.csv' -OutputCsv 'C:\Scripts\report.csv'
+    & 'C:\Scripts\TestRotate-IISMachineKey.ps1' -CsvPath 'C:\Scripts\servers.csv' -OutputCsv 'C:\Scripts\report.csv'
 
     Report-only on every server, using the current credentials. No key changes or IIS restart.
 .EXAMPLE
-    & 'C:\Scripts\TestRotate.ps1' -CsvPath 'C:\Scripts\servers.csv' -Credential (Get-Credential) -UseSSL `
-        -Apply -KeyMode Replace -OutputCsv 'C:\Scripts\rotation.csv'
+    & 'C:\Scripts\TestRotate-IISMachineKey.ps1' -CsvPath 'C:\Scripts\servers.csv' -Credential (Get-Credential) -UseSSL `
+        -RotateKeys -KeyMode Replace -OutputCsv 'C:\Scripts\rotation.csv'
 
     Confirm the batch once, then validate each server and rotate only passing targets.
     Replace generates keys independently on each server: do not use this to coordinate a web farm.
@@ -104,19 +130,23 @@
     Use HTTPS for WinRM; certificate validation remains enabled.
 .PARAMETER OutputCsv
     Optional local output summary. Parent directory must exist; input and script cannot be overwritten.
-.PARAMETER Apply
-    Explicitly enable rotation after verification. CSV mode defaults to report-only without this switch.
+.PARAMETER RotateKeys
+    Explicitly enable rotation after verification. Without this switch both local and CSV modes report only.
+    Apply is a compatibility alias; environment variables cannot authorize rotation.
 .PARAMETER KeyMode
     Remove or Replace. Neither mode synchronizes keys across servers.
 .PARAMETER Force
     Repeat a previous rotation. Cannot bypass prerequisites.
+.PARAMETER LogPath
+    Optional new action-log file for local mode. Default: a unique protected ProgramData log.
+    Custom parent directory must already satisfy the documented private permissions.
 .PARAMETER PassThru
     Local mode: emit only the structured result without the interactive inventory prompt or a Datto UDF write.
-    Apply still honors Confirm and WhatIf.
+    Suppresses the automatic action log unless LogPath is supplied. RotateKeys still honors Confirm and WhatIf.
 .PARAMETER Confirm
     Control the batch rotation confirmation. Suppress only after obtaining maintenance approval.
 .PARAMETER WhatIf
-    With Apply, describe the operation without rotating; CSV mode does not contact targets.
+    With RotateKeys, describe the operation without rotating; CSV mode does not contact targets.
 #>
 
 [CmdletBinding(DefaultParameterSetName = 'Local', SupportsShouldProcess = $true, ConfirmImpact = 'High')]
@@ -127,9 +157,10 @@ param(
     [Parameter(ParameterSetName = 'Batch')][ValidateSet('Default', 'Kerberos', 'Negotiate')][string]$Authentication = 'Default',
     [Parameter(ParameterSetName = 'Batch')][switch]$UseSSL,
     [Parameter(ParameterSetName = 'Batch')][string]$OutputCsv,
-    [switch]$Apply,
+    [Alias('Apply')][switch]$RotateKeys,
     [ValidateSet('Remove', 'Replace')][string]$KeyMode = 'Remove',
     [switch]$Force,
+    [Parameter(ParameterSetName = 'Local')][string]$LogPath,
     [Parameter(ParameterSetName = 'Local')][switch]$PassThru
 )
 
@@ -377,24 +408,47 @@ function Get-AppPoolAccount {
 }
 
 function Invoke-AutoGenValue {
-    param([Microsoft.Win32.RegistryKey]$Root, [string]$SubKey, [switch]$Delete)
+    param(
+        [Microsoft.Win32.RegistryKey]$Root, [string]$SubKey, [switch]$Delete,
+        [System.Collections.Generic.List[object]]$Evidence, [string]$RootName,
+        [string]$RegistryView, [string]$EvidenceSubKey, [string]$AccountSid
+    )
     $k = $Root.OpenSubKey($SubKey, [bool]$Delete)
     if ($null -eq $k) { return 0 }
     try {
         $names = @($k.GetValueNames() | Where-Object { $_ -like 'AutoGenKey*' })
+        if ($null -ne $Evidence) {
+            foreach ($v in $names) {
+                $value = $k.GetValue($v, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+                if ($null -eq $value) { throw 'An auto-generated key could not be captured; rotation is blocked.' }
+                $Evidence.Add([pscustomobject]@{
+                    Root = $RootName; View = $RegistryView; SubKey = $EvidenceSubKey
+                    AccountSid = $AccountSid; Name = $v; Kind = [string]$k.GetValueKind($v); Value = $value
+                })
+            }
+        }
         if ($Delete) { foreach ($v in $names) { $k.DeleteValue($v) } }
         $names.Count
     } finally { $k.Close() }
 }
 
 function Invoke-AutoGenKey {
-    param([string]$Sid, [string]$SysDir, [switch]$Delete)
+    param(
+        [string]$Sid, [string]$SysDir, [switch]$Delete, [switch]$Capture,
+        [System.Collections.Generic.List[object]]$Evidence
+    )
+    if ($Capture -and $null -eq $Evidence) { throw 'Capture requires an evidence collection.' }
     $n = 0
     $versions = '4.0.30319.0', '2.0.50727.0'
     foreach ($view in 'Registry64', 'Registry32') {
         $hklm = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', $view)
         try {
-            foreach ($ver in $versions) { $n += Invoke-AutoGenValue $hklm "SOFTWARE\Microsoft\ASP.NET\$ver\AutoGenKeys\$Sid" -Delete:$Delete }
+            foreach ($ver in $versions) {
+                $subKey = "SOFTWARE\Microsoft\ASP.NET\$ver\AutoGenKeys\$Sid"
+                $captureOptions = @{}
+                if ($Capture) { $captureOptions = @{ Evidence = $Evidence; RootName = 'HKEY_LOCAL_MACHINE'; RegistryView = $view; EvidenceSubKey = $subKey; AccountSid = $Sid } }
+                $n += Invoke-AutoGenValue $hklm $subKey -Delete:$Delete @captureOptions
+            }
         } finally { $hklm.Close() }
     }
     $hku = [Microsoft.Win32.RegistryKey]::OpenBaseKey('Users', 'Registry64')
@@ -405,12 +459,12 @@ function Invoke-AutoGenKey {
         if ($probe) {
             $probe.Close()
             $root = $Sid
-        } elseif ($Delete) {
+        } elseif ($Delete -or $Capture) {
             $prof = Get-RegValue "SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$Sid" 'ProfileImagePath'
             if ($prof) {
                 $hive = Join-Path ([Environment]::ExpandEnvironmentVariables($prof)) 'NTUSER.DAT'
                 if (Test-Path -LiteralPath $hive) {
-                    $tmp = 'IISKeyRotate_' + ($Sid -replace '-', '_')
+                    $tmp = 'IISKeyRotate_' + [guid]::NewGuid().ToString('N')
                     $p = Start-Process -FilePath "$SysDir\reg.exe" -ArgumentList "load `"HKU\$tmp`" `"$hive`"" -Wait -PassThru -WindowStyle Hidden
                     if ($p.ExitCode -eq 0) { $root = $tmp; $loaded = $tmp }
                     else { throw "registry load failed for $Sid (exit $($p.ExitCode))" }
@@ -421,7 +475,14 @@ function Invoke-AutoGenKey {
             try {
                 foreach ($ver in $versions) {
                     foreach ($sw in 'Software', 'Software\WOW6432Node') {
-                        $n += Invoke-AutoGenValue $hku "$root\$sw\Microsoft\ASP.NET\$ver" -Delete:$Delete
+                        $captureOptions = @{}
+                        if ($Capture) {
+                            $captureOptions = @{
+                                Evidence = $Evidence; RootName = 'HKEY_USERS'; RegistryView = 'Registry64'
+                                EvidenceSubKey = "$Sid\$sw\Microsoft\ASP.NET\$ver"; AccountSid = $Sid
+                            }
+                        }
+                        $n += Invoke-AutoGenValue $hku "$root\$sw\Microsoft\ASP.NET\$ver" -Delete:$Delete @captureOptions
                     }
                 }
             } finally {
@@ -448,6 +509,133 @@ function New-HexKey {
     -join ($b | ForEach-Object { $_.ToString('X2') })
 }
 
+function Get-EvidenceHash {
+    param([byte[]]$Bytes)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { ([BitConverter]::ToString($sha.ComputeHash($Bytes))).Replace('-', '') }
+    finally { $sha.Dispose() }
+}
+
+function Assert-ProtectedRotationDirectory {
+    param([string]$Path)
+    if ((Get-Item -LiteralPath $Path -ErrorAction Stop).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+        throw 'Rotation evidence and log directories cannot be reparse points.'
+    }
+    $acl = Get-Acl -LiteralPath $Path -ErrorAction Stop
+    $allowed = @('S-1-5-32-544', 'S-1-5-18')
+    $owner = $acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value
+    $caller = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    if (-not $acl.AreAccessRulesProtected -or ($owner -notin $allowed -and $owner -ne $caller)) {
+        throw 'Rotation directory ownership or inheritance is not trusted.'
+    }
+    $grants = @($acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]) |
+        Where-Object { $_.AccessControlType -eq 'Allow' })
+    if (@($grants | Where-Object { $_.IdentityReference.Value -notin $allowed }).Count) {
+        throw 'Rotation directory grants access to an unauthorized account.'
+    }
+    foreach ($sid in $allowed) {
+        if (-not @($grants | Where-Object {
+            $_.IdentityReference.Value -eq $sid -and
+            ($_.FileSystemRights -band [System.Security.AccessControl.FileSystemRights]::FullControl) -eq [System.Security.AccessControl.FileSystemRights]::FullControl
+        }).Count) { throw 'Rotation directory lacks a required administrator or SYSTEM grant.' }
+    }
+}
+
+function New-ProtectedRotationDirectory {
+    param([string]$Path, [string]$SysDir)
+    if (Test-Path -LiteralPath $Path) {
+        Assert-ProtectedRotationDirectory -Path $Path
+        return
+    }
+    New-Item -ItemType Directory -Path $Path -ErrorAction Stop | Out-Null
+    $p = Start-Process -FilePath "$SysDir\icacls.exe" -ArgumentList "`"$Path`" /inheritance:r /grant:r *S-1-5-32-544:(OI)(CI)F *S-1-5-18:(OI)(CI)F" -Wait -PassThru -WindowStyle Hidden
+    if ($p.ExitCode -ne 0) { throw "Rotation directory ACL command failed (exit $($p.ExitCode))." }
+    Assert-ProtectedRotationDirectory -Path $Path
+}
+
+function Protect-RotationEvidence {
+    param([byte[]]$Bytes, [string]$Path)
+    Add-Type -AssemblyName System.Security -ErrorAction Stop
+    $encrypted = [System.Security.Cryptography.ProtectedData]::Protect(
+        $Bytes, $null, [System.Security.Cryptography.DataProtectionScope]::LocalMachine)
+    $stream = [IO.File]::Open($Path, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+    try { $stream.Write($encrypted, 0, $encrypted.Length) } finally { $stream.Dispose() }
+    $saved = [IO.File]::ReadAllBytes($Path)
+    $restored = [System.Security.Cryptography.ProtectedData]::Unprotect(
+        $saved, $null, [System.Security.Cryptography.DataProtectionScope]::LocalMachine)
+    try {
+        $originalHash = Get-EvidenceHash -Bytes $Bytes
+        if ($originalHash -ne (Get-EvidenceHash -Bytes $restored)) { throw 'Evidence verification failed.' }
+        [pscustomobject]@{
+            File = [IO.Path]::GetFileName($Path)
+            PlaintextSHA256 = $originalHash
+            CiphertextSHA256 = Get-EvidenceHash -Bytes $saved
+            Bytes = $Bytes.Length
+        }
+    } finally { [Array]::Clear($restored, 0, $restored.Length) }
+}
+
+function Save-ConfigurationEvidence {
+    param([string]$SourcePath, [string]$BackupPath, [string]$Directory, [int]$Index)
+    $bytes = [IO.File]::ReadAllBytes($BackupPath)
+    try {
+        $saved = Protect-RotationEvidence -Bytes $bytes -Path (Join-Path $Directory "config-$Index.dpapi")
+        $saved | Add-Member -NotePropertyName SourcePath -NotePropertyValue $SourcePath
+        $saved | Add-Member -NotePropertyName BackupFile -NotePropertyValue ([IO.Path]::GetFileName($BackupPath))
+        $saved
+    } finally { [Array]::Clear($bytes, 0, $bytes.Length) }
+}
+
+function Save-RegistryEvidence {
+    param([System.Collections.Generic.List[object]]$Records, [string]$Directory)
+    $xml = [System.Management.Automation.PSSerializer]::Serialize($Records.ToArray(), 10)
+    $bytes = [Text.Encoding]::UTF8.GetBytes($xml)
+    try { Protect-RotationEvidence -Bytes $bytes -Path (Join-Path $Directory 'registry-originals.dpapi') }
+    finally { [Array]::Clear($bytes, 0, $bytes.Length) }
+}
+
+function Save-EvidenceManifest {
+    param([string]$Directory, [object[]]$Files, [object[]]$Records, $RegistryFile, [string]$KeyMode)
+    $manifest = [pscustomobject]@{
+        SchemaVersion = 1; ComputerName = $env:COMPUTERNAME
+        CapturedAtUTC = [datetime]::UtcNow.ToString('o')
+        Protection = 'DPAPI LocalMachine; decrypt only on the source server'
+        KeyMode = $KeyMode; ConfigurationFiles = $Files; RegistryFile = $RegistryFile
+        RegistryValues = @($Records | Select-Object Root, View, SubKey, AccountSid, Name, Kind)
+    }
+    $path = Join-Path $Directory 'manifest.json'
+    [IO.File]::WriteAllText($path, ($manifest | ConvertTo-Json -Depth 8), (New-Object Text.UTF8Encoding $false))
+    $null = [IO.File]::ReadAllText($path) | ConvertFrom-Json -ErrorAction Stop
+    $path
+}
+
+function Initialize-RotationLog {
+    param([string]$Path, [string]$SysDir)
+    if (-not $Path) {
+        $root = Join-Path $env:ProgramData 'IISKeyRotate'
+        New-ProtectedRotationDirectory -Path $root -SysDir $SysDir
+        $directory = Join-Path $root 'Logs'
+        New-ProtectedRotationDirectory -Path $directory -SysDir $SysDir
+        $Path = Join-Path $directory ((Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N') + '.jsonl')
+    } else {
+        $Path = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)
+        Assert-ProtectedRotationDirectory -Path (Split-Path -Parent $Path)
+    }
+    $stream = [IO.File]::Open($Path, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+    $stream.Dispose()
+    $Path
+}
+
+function Write-RotationLog {
+    param([string]$Path, [string]$Action, [string]$Detail)
+    if (-not $Path) { return }
+    $entry = [pscustomobject]@{
+        TimestampUTC = [datetime]::UtcNow.ToString('o')
+        ComputerName = $env:COMPUTERNAME; Action = $Action; Detail = $Detail
+    }
+    Add-Content -LiteralPath $Path -Value ($entry | ConvertTo-Json -Compress) -Encoding UTF8 -ErrorAction Stop
+}
+
 function Set-RotationMarker {
     param([string]$KeyMode)
     $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
@@ -461,7 +649,7 @@ function Set-RotationMarker {
 }
 
 function Invoke-Rotation {
-    param([switch]$Apply)
+    param([switch]$Apply, [string]$LogPath)
     $ErrorActionPreference = 'Stop'
     if ([Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProcess) { $sysDir = "$env:windir\Sysnative" }
     else { $sysDir = "$env:windir\System32" }
@@ -474,9 +662,14 @@ function Invoke-Rotation {
     }
     $r = [pscustomobject]@{
         Status = ''; Detail = ''; Gate = ''; KeyMode = $keyMode
-        Items = @(); Pools = @(); Backup = $null; Verification = $null
+        Items = @(); Pools = @(); Backup = $null; BackupFiles = @()
+        Evidence = $null; LogPath = $LogPath; Verification = $null
     }
+    Write-RotationLog -Path $LogPath -Action 'VERIFY_START' -Detail "rotation requested: $([bool]$Apply); key mode: $keyMode"
     $r.Verification = Get-RotationVerification
+    foreach ($check in $r.Verification.Checks) {
+        Write-RotationLog -Path $LogPath -Action 'VERIFY_CHECK' -Detail "$($check.Check): $($check.Met); $($check.Detail)"
+    }
     $r.Gate = "build $($r.Verification.Summary.Build); strict $($r.Verification.Summary.Profile) baseline"
     if (-not $r.Verification.Passed) {
         $failed = @($r.Verification.Checks | Where-Object { -not $_.Met } | ForEach-Object { $_.Check })
@@ -490,7 +683,8 @@ function Invoke-Rotation {
         $r.Status = 'OUT_OF_SCOPE'; $r.Detail = "SharePoint server: use SharePoint's own machine key rotation"; return $r
     }
     [xml]$ahc = Get-Content -LiteralPath "$sysDir\inetsrv\config\applicationHost.config" -Raw -ErrorAction Stop
-    $r.Items = @(Get-KeyInventory -Files @(Get-ConfigFile $ahc))
+    $configFiles = @(Get-ConfigFile $ahc | Sort-Object -Unique)
+    $r.Items = @(Get-KeyInventory -Files $configFiles)
     $r.Pools = @(Get-AppPoolAccount $ahc)
     foreach ($p in $r.Pools) {
         if (-not $p.Sid) { $p.KeysFound = 'account not found'; continue }
@@ -515,11 +709,17 @@ function Invoke-Rotation {
         return $r
     }
 
-    $r.Backup = Join-Path $env:windir ('Temp\IISKeyRotate\' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N'))
-    New-Item -ItemType Directory -Path $r.Backup -ErrorAction Stop | Out-Null
-    $acl = Start-Process -FilePath "$sysDir\icacls.exe" -ArgumentList "`"$($r.Backup)`" /inheritance:r /grant:r *S-1-5-32-544:(OI)(CI)F *S-1-5-18:(OI)(CI)F" -Wait -PassThru -WindowStyle Hidden
-    if ($acl.ExitCode -ne 0) {
-        $r.Status = 'FAILED'; $r.Detail = "backup ACL protection failed (exit $($acl.ExitCode)); no rotation performed"
+    try {
+        $root = Join-Path $env:ProgramData 'IISKeyRotate'
+        New-ProtectedRotationDirectory -Path $root -SysDir $sysDir
+        $runs = Join-Path $root 'Runs'
+        New-ProtectedRotationDirectory -Path $runs -SysDir $sysDir
+        $r.Backup = Join-Path $runs ((Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N'))
+        New-ProtectedRotationDirectory -Path $r.Backup -SysDir $sysDir
+        $evidenceDirectory = Join-Path $r.Backup 'Evidence'
+        New-ProtectedRotationDirectory -Path $evidenceDirectory -SysDir $sysDir
+    } catch {
+        $r.Status = 'FAILED'; $r.Detail = "cannot prepare protected backup/evidence: $($_.Exception.Message); no rotation performed"
         return $r
     }
     $newKeys = @{}
@@ -529,9 +729,37 @@ function Invoke-Rotation {
         Where-Object { $_.Status -eq 'Running' } | ForEach-Object { $_.Name })
     try {
         $fileIndex = 0
-        foreach ($f in $explicitFiles) {
+        $configurationEvidence = @()
+        foreach ($f in $configFiles) {
             $fileIndex++
-            Copy-Item -LiteralPath $f -Destination (Join-Path $r.Backup ("$fileIndex-" + ($f -replace '[:\\/]', '_'))) -ErrorAction Stop
+            $backup = Join-Path $r.Backup ("$fileIndex-" + ($f -replace '[:\\/]', '_'))
+            Copy-Item -LiteralPath $f -Destination $backup -ErrorAction Stop
+            $snapshot = Save-ConfigurationEvidence -SourcePath $f -BackupPath $backup -Directory $evidenceDirectory -Index $fileIndex
+            if ((Get-FileHash -LiteralPath $f -Algorithm SHA256 -ErrorAction Stop).Hash -ne $snapshot.PlaintextSHA256) {
+                throw 'A web.config backup does not match its source; no keys were changed.'
+            }
+            $configurationEvidence += $snapshot
+            $r.BackupFiles += [pscustomobject]@{ SourcePath = $f; BackupPath = $backup; SHA256 = $snapshot.PlaintextSHA256 }
+            Write-RotationLog -Path $LogPath -Action 'WEB_CONFIG_BACKUP' -Detail "source: $f; backup: $backup; SHA256: $($snapshot.PlaintextSHA256)"
+        }
+        Write-RotationLog -Path $LogPath -Action 'IIS_STOP_REQUESTED' -Detail 'stopping IIS before original registry-key capture'
+        $stopTried = $true
+        $p = Start-Process -FilePath "$sysDir\iisreset.exe" -ArgumentList '/stop' -Wait -PassThru -WindowStyle Hidden
+        if ($p.ExitCode -ne 0) { throw "iisreset /stop failed (exit $($p.ExitCode)); keys not changed, review before rerunning" }
+        Write-RotationLog -Path $LogPath -Action 'IIS_STOPPED' -Detail 'IIS stop succeeded'
+        $registryRecords = New-Object 'System.Collections.Generic.List[object]'
+        foreach ($sid in @($r.Pools | ForEach-Object { $_.Sid } | Sort-Object -Unique)) {
+            $null = Invoke-AutoGenKey -Sid $sid -SysDir $sysDir -Capture -Evidence $registryRecords
+        }
+        $registryFile = Save-RegistryEvidence -Records $registryRecords -Directory $evidenceDirectory
+        $r.Evidence = Save-EvidenceManifest -Directory $evidenceDirectory -Files $configurationEvidence `
+            -Records $registryRecords.ToArray() -RegistryFile $registryFile -KeyMode $keyMode
+        Write-RotationLog -Path $LogPath -Action 'EVIDENCE_READY' -Detail "verified original-key evidence: $($r.Evidence); registry values: $($registryRecords.Count)"
+        foreach ($f in $explicitFiles) {
+            $expected = @($configurationEvidence | Where-Object { $_.SourcePath -eq $f })[0].PlaintextSHA256
+            if ((Get-FileHash -LiteralPath $f -Algorithm SHA256 -ErrorAction Stop).Hash -ne $expected) {
+                throw 'A configuration changed after its original snapshot; rotation stopped before overwriting that file.'
+            }
             $doc = Read-Xml $f
             foreach ($mk in $doc.SelectNodes("//*[local-name()='machineKey']")) {
                 if ($mk.GetAttribute('configProtectionProvider')) { continue }
@@ -554,18 +782,19 @@ function Invoke-Rotation {
                 }
             }
             $doc.Save($f)
+            Write-RotationLog -Path $LogPath -Action 'CONFIG_UPDATED' -Detail "machineKey mode $keyMode applied: $f"
             foreach ($i in $r.Items) {
                 if ($i.File -eq $f -and $i.Kind -eq 'explicit') {
                     $i.Detail = "machineKey written into the file: $(if ($keyMode -eq 'Remove') { 'now auto-generated' } else { 'replaced' })"
                 }
             }
         }
-        $stopTried = $true
-        $p = Start-Process -FilePath "$sysDir\iisreset.exe" -ArgumentList '/stop' -Wait -PassThru -WindowStyle Hidden
-        if ($p.ExitCode -ne 0) { throw "iisreset /stop failed (exit $($p.ExitCode)); auto-generated keys not cleared, review before rerunning" }
         foreach ($pool in $r.Pools) {
-            try { $null = Invoke-AutoGenKey -Sid $pool.Sid -SysDir $sysDir -Delete; $pool.Cleared = 'yes' }
+            try {
+                $null = Invoke-AutoGenKey -Sid $pool.Sid -SysDir $sysDir -Delete; $pool.Cleared = 'yes'
+            }
             catch { $pool.Cleared = "FAILED: $($_.Exception.Message)"; $problem = 'could not clear every auto-generated key' }
+            Write-RotationLog -Path $LogPath -Action 'AUTOGEN_RESULT' -Detail "pool: $($pool.Pool); cleared: $($pool.Cleared -eq 'yes')"
         }
     } catch {
         $problem = $_.Exception.Message
@@ -587,6 +816,7 @@ function Invoke-Rotation {
                 $msg = "IIS restart requires review (exit $startExit; services not running: $($down -join ', '))"
                 $problem = $(if ($problem) { "$problem; $msg" } else { $msg })
             } elseif ($problem) { $problem += '; IIS was started again' }
+            Write-RotationLog -Path $LogPath -Action 'IIS_START_RESULT' -Detail "exit $startExit; services not running: $($down -join ', ')"
         }
     }
     if ($problem) {
@@ -597,14 +827,6 @@ function Invoke-Rotation {
         $r.Detail = '{0} config file(s) changed ({1}), auto-generated keys cleared for {2} app pool(s); users must sign in again' -f $explicitFiles.Count, $keyMode, $r.Pools.Count
     }
     $r
-}
-
-function Test-Interactive {
-    if (-not [Environment]::UserInteractive) { return $false }
-    if ($Host.Name -notin 'ConsoleHost', 'Windows PowerShell ISE Host') { return $false }
-    if ($null -ne (Get-Variable PSSenderInfo -ErrorAction SilentlyContinue)) { return $false }
-    foreach ($a in [Environment]::GetCommandLineArgs()) { if ($a -match '^-noni') { return $false } }
-    $true
 }
 
 function Get-ResultLine {
@@ -637,6 +859,12 @@ function Show-Result {
         $Res.Pools | Format-Table Pool, Identity, KeysFound, Cleared -AutoSize | Out-String -Width 250 | Write-Output
     }
     if ($Res.Backup) { Write-Output "Backup directory (verify permissions and recovery): $($Res.Backup)" }
+    if ($Res.BackupFiles.Count) {
+        Write-Output 'Verified web.config backups:'
+        $Res.BackupFiles | Format-Table SourcePath, BackupPath, SHA256 -AutoSize | Out-String -Width 250 | Write-Output
+    }
+    if ($Res.Evidence) { Write-Output "Encrypted original-key evidence manifest: $($Res.Evidence)" }
+    if ($Res.LogPath) { Write-Output "Action log: $($Res.LogPath)" }
 }
 
 function Invoke-RotationBatch {
@@ -700,7 +928,7 @@ function Invoke-RotationBatch {
         }
     })
     if ($OutputCsv) {
-        $results | Select-Object ComputerName, Status, Detail, Gate, KeyMode, Backup,
+        $results | Select-Object ComputerName, Status, Detail, Gate, KeyMode, Backup, Evidence,
             @{ Name = 'OS'; Expression = { $_.Verification.Summary.OS } },
             @{ Name = 'Profile'; Expression = { $_.Verification.Summary.Profile } },
             @{ Name = 'Build'; Expression = { $_.Verification.Summary.Build } },
@@ -712,9 +940,9 @@ function Invoke-RotationBatch {
 
 if ($PSCmdlet.ParameterSetName -eq 'Batch') {
     try {
-        if ($Apply -and -not $PSCmdlet.ShouldProcess($CsvPath, 'Verify and rotate machine keys on all passing CSV targets; IIS restarts and sessions are invalidated')) { return }
+        if ($RotateKeys -and -not $PSCmdlet.ShouldProcess($CsvPath, 'Verify and rotate machine keys on all passing CSV targets; IIS restarts and sessions are invalidated')) { return }
         Invoke-RotationBatch -CsvPath $CsvPath -ScriptPath $PSCommandPath -Credential $Credential `
-            -Authentication $Authentication -UseSSL:$UseSSL -OutputCsv $OutputCsv -Apply:$Apply -KeyMode $KeyMode -Force:$Force
+            -Authentication $Authentication -UseSSL:$UseSSL -OutputCsv $OutputCsv -Apply:$RotateKeys -KeyMode $KeyMode -Force:$Force
     } catch { Write-Error -ErrorRecord $_; if ($PSCommandPath) { exit 4 } }
     return
 }
@@ -722,11 +950,25 @@ if ($PSCmdlet.ParameterSetName -eq 'Batch') {
 if ($PSBoundParameters.ContainsKey('Force')) { $env:Force = [string][bool]$Force }
 if ($PSBoundParameters.ContainsKey('KeyMode')) { $env:KeyMode = $KeyMode }
 $exitCodes = @{ DONE = 0; ALREADY_DONE = 0; FAILED = 1; BLOCKED = 2; OUT_OF_SCOPE = 3; ERROR = 4; REPORT_ONLY = 6 }
-$ask = -not $PassThru -and -not $PSBoundParameters.ContainsKey('Apply') -and [string]::IsNullOrWhiteSpace($env:Apply) -and (Test-Interactive)
-$doApply = if ($PSBoundParameters.ContainsKey('Apply')) { [bool]$Apply } else { Test-Truthy $env:Apply }
+$doApply = [bool]$RotateKeys
 if ($doApply -and -not $PSCmdlet.ShouldProcess($env:COMPUTERNAME, 'Verify and rotate IIS machine keys')) { return }
-try { $res = Invoke-Rotation -Apply:$doApply; $line = Get-ResultLine $res }
-catch { $res = $null; $line = "RESULT: ERROR | Host: $env:COMPUTERNAME | $($_.Exception.Message)" }
+$runLog = $null
+try {
+    if (-not $PassThru -or $LogPath) {
+        $sysDir = if ([Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProcess) { "$env:windir\Sysnative" } else { "$env:windir\System32" }
+        $runLog = Initialize-RotationLog -Path $LogPath -SysDir $sysDir
+        Write-RotationLog -Path $runLog -Action 'RUN_START' -Detail "rotation explicitly requested: $doApply"
+    }
+    $res = Invoke-Rotation -Apply:$doApply -LogPath $runLog
+    $line = Get-ResultLine $res
+    Write-RotationLog -Path $runLog -Action "RESULT_$($res.Status)" -Detail $res.Detail
+} catch {
+    $res = $null; $line = "RESULT: ERROR | Host: $env:COMPUTERNAME | $($_.Exception.Message)"
+    if ($runLog) {
+        try { Write-RotationLog -Path $runLog -Action 'RESULT_ERROR' -Detail $line }
+        catch { Write-Error "Could not append the error to the action log: $($_.Exception.Message)" }
+    }
+}
 if ($PassThru) {
     if ($res) {
         $res | Add-Member -NotePropertyName ComputerName -NotePropertyValue $env:COMPUTERNAME -Force
@@ -734,21 +976,15 @@ if ($PassThru) {
     } else {
         [pscustomobject]@{
             ComputerName = $env:COMPUTERNAME; Status = 'ERROR'; Detail = $line
-            Gate = ''; KeyMode = $KeyMode; Items = @(); Pools = @(); Backup = $null; Verification = $null
+            Gate = ''; KeyMode = $KeyMode; Items = @(); Pools = @(); Backup = $null
+            Evidence = $null; LogPath = $runLog; Verification = $null
         }
     }
     return
 }
 Show-Result $res $line
+if (-not $res -and $runLog) { Write-Output "Action log: $runLog" }
 
-if ($ask -and $res -and $res.Status -eq 'REPORT_ONLY') {
-    $answer = Read-Host "Rotate machine keys on $env:COMPUTERNAME? IIS restarts, sessions are invalidated and encrypted data may be affected [y/N]"
-    if ($answer -match '^\s*(y|yes)\s*$') {
-        try { $res = Invoke-Rotation -Apply; $line = Get-ResultLine $res }
-        catch { $res = $null; $line = "RESULT: ERROR | Host: $env:COMPUTERNAME | $($_.Exception.Message)" }
-        Show-Result $res $line
-    } else { Write-Output 'Not rotated.' }
-}
 $code = if ($res) { $exitCodes[$res.Status] } else { 4 }
 if ($env:ResultUDF -match '^([1-9]|[12][0-9]|30)$') {
     try {
