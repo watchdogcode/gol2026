@@ -3,7 +3,7 @@
     Verifies Windows/.NET prerequisites and optionally rotates IIS machine keys locally or from a server CSV.
 .DESCRIPTION
     Selects a validation profile from the Windows build and the installed .NET Framework Release:
-      Server 2016: Windows 14393.9784+, .NET 4.6.2-4.8, .NET 2.0 MSRC 2.0.50727.8990/VEX 2.0.50727.9077.
+      Server 2016: Windows 14393.9784+, .NET 4.6.2-4.8, .NET 2.0 floor 2.0.50727.8990.
       Server 2019: Windows 17763.9623+, .NET 4.7.2-4.8, .NET 2.0 floor 2.0.50727.9077.
       Server 2022: Windows 20348.6016+, .NET 4.8-4.8.1, .NET 2.0 floor 2.0.50727.9192.
       Server 2025: Windows 26100.34029+, .NET 4.8.1, .NET 2.0 floor 2.0.50727.9192.
@@ -14,6 +14,8 @@
     NET Framework 4.x DLL floors depend on the Release: 4.7.4152.0 for 4.6.2-4.7.2, 4.8.4813.0 for 4.8,
     and 4.8.9366.0 for 4.8.1. Unsupported OS/runtime combinations are blocked, even with Force.
     MSRCMet and VEXMet are required baseline comparisons, not independent scanner certifications.
+    Both comparisons use the OS-specific file baseline: Server 2016 KB5134786 lists 2.0.50727.8990.
+    Do not apply the Server 2019 minimum 2.0.50727.9077 to Server 2016.
     Package inventory is informational; it does not replace the build and DLL checks.
     Any failed check returns BLOCKED without changing configurations, deleting keys or restarting IIS.
     Missing/unreadable prerequisites return ERROR. Verification runs again before confirmed rotation.
@@ -45,6 +47,9 @@
       Connection/execution failures produce ERROR and processing continues; there are no automatic retries.
       A lost connection can leave an uncertain remote outcome: inspect the target before rerunning.
       Sessions are closed after each target. Batch results do not write Datto UDFs.
+      Batch mode uses PassThru on targets, so it does not create individual JSONL action logs.
+      OutputCsv is saved on the initiating computer; backups/evidence remain on each target.
+      Inspect each result's Status: a completed batch does not mean all servers rotated successfully.
 
     Run as administrator or SYSTEM using Windows PowerShell 5.1; prefer a 64-bit host.
     Remote targets need WinRM enabled, firewall access and an administrative account allowed by the endpoint.
@@ -83,6 +88,34 @@
     PassThru suppresses the automatic log (as used by CSV mode); explicitly supply LogPath to log structured
     individual execution. CSV summaries include the remote Evidence manifest path, not original key values.
 
+    Locations and execution order:
+      On a typical Windows installation, ProgramData resolves to C:\ProgramData.
+      Individual log: C:\ProgramData\IISKeyRotate\Logs\<yyyyMMdd-HHmmss>-<guid>.jsonl.
+      Rotation backups: C:\ProgramData\IISKeyRotate\Runs\<yyyyMMdd-HHmmss>-<guid>\.
+      Example backup name: 1-C__inetpub_wwwroot_web.config (index plus sanitized original path).
+      Encrypted evidence and manifest are in the run directory's Evidence subdirectory.
+      These paths belong to the executing server, including when invoked remotely; files are not
+      automatically downloaded. The console prints Action log and Backup directory when available.
+      Structured results expose LogPath, Backup, BackupFiles and Evidence.
+
+      1. Open an elevated Windows PowerShell 5.1 console and review maintenance/recovery requirements.
+      2. Run without RotateKeys; review the OS profile, every check, inventory and final Status.
+      3. Resolve BLOCKED/ERROR results. Force never overrides prerequisites or incomplete inventory.
+      4. After approval, run with RotateKeys and the appropriate KeyMode; accept the confirmation.
+      5. The script creates protected run directories, backs up every discovered web.config and verifies
+         hashes before stopping IIS. It then captures/encrypts original registry keys and saves the manifest.
+      6. Only after evidence succeeds does it update explicit configurations and delete generated keys.
+         IIS restart is attempted after a stop attempt, including on subsequent failures.
+      7. Review final Status, log, backups and application health. Test authentication and affected features.
+         Preserve recovery files securely; no automatic restoration or retention cleanup is performed.
+
+      Report-only mode creates no rotation backups/evidence. Individual logs still record diagnostics.
+      With RotateKeys, WhatIf or a declined confirmation returns before verification, logging or backups;
+      WhatIf describes intent only and is not a prerequisite test. Log initialization errors may leave no log.
+      REPORT_ONLY means eligible but not rotated; ALREADY_DONE means the rotation marker prevented a repeat.
+      FAILED may mean partial changes; ERROR requires review. Neither status is a successful rotation.
+      Numeric exit codes below describe individual execution; CSV consumers must evaluate per-target Status.
+
     Known operational limitations: no automatic rollback and no complete resolution of machine.config,
     configSource or effective inherited keys. Failures after the first mutation may leave partial changes.
     Encrypted/unreadable inventory entries and unresolved pool accounts block this script.
@@ -96,7 +129,7 @@
     & 'C:\Scripts\TestRotate-IISMachineKey.ps1'
 
     Verify and inventory without rotating.
-    A Server 2016 .NET 2.0 version of 2.0.50727.8990 is BLOCKED by the selected VEX floor.
+    Server 2016 .NET 2.0 version 2.0.50727.8990 meets its DLL baseline; all other checks still apply.
 .EXAMPLE
     $env:Force = 'false'
     $env:ResultUDF = ''
@@ -105,11 +138,14 @@
     After application-owner approval, verify and rotate only if all checks pass.
     The safety confirmation can be explicitly suppressed with -Confirm:$false.
 .NOTES
-    Version 1.2, 2026-12-30. Explicit -RotateKeys authorization and protected original-key evidence.
+    Version 1.3, 2026-12-30. Corrected the Server 2016 DLL baseline using the KB5134786 file list.
+    Examples assume this file is saved as C:\Scripts\TestRotate-IISMachineKey.ps1; adjust paths as needed.
     Baselines are dated minimums, not proof of current patch compliance or application compatibility.
     Windows fixes: https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-145705
     NET Framework fixes: https://learn.microsoft.com/dotnet/framework/release-notes/2026/12-08-december-cumulative-update
     Release detection: https://learn.microsoft.com/dotnet/framework/install/how-to-determine-which-versions-are-installed
+    Server 2016 baseline: https://support.microsoft.com/kb/5134786
+    Server 2016 file list: https://go.microsoft.com/fwlink/?LinkId=2391715
 .EXAMPLE
     & 'C:\Scripts\TestRotate-IISMachineKey.ps1' -CsvPath 'C:\Scripts\servers.csv' -OutputCsv 'C:\Scripts\report.csv'
 
@@ -120,6 +156,99 @@
 
     Confirm the batch once, then validate each server and rotate only passing targets.
     Replace generates keys independently on each server: do not use this to coordinate a web farm.
+.EXAMPLE
+    Get-Help 'C:\Scripts\TestRotate-IISMachineKey.ps1' -Full
+    Get-Help 'C:\Scripts\TestRotate-IISMachineKey.ps1' -Examples
+    Get-Help 'C:\Scripts\TestRotate-IISMachineKey.ps1' -Parameter RotateKeys
+
+    Read the complete help, all examples or a specific parameter without executing the script.
+.EXAMPLE
+    & 'C:\Scripts\TestRotate-IISMachineKey.ps1' -RotateKeys -WhatIf
+
+    Preview the rotation intent only. Does not run checks, create logs/backups, stop IIS or change keys.
+    Use a separate run without RotateKeys to actually verify prerequisites.
+.EXAMPLE
+    $env:ResultUDF = ''
+    & 'C:\Scripts\TestRotate-IISMachineKey.ps1' -RotateKeys -KeyMode Replace -Force:$false
+
+    Rotate after approval using newly generated explicit keys, preserving shared-key groupings within
+    this server. Requires confirmation and passing checks; creates verified backups and encrypted evidence.
+    Does not distribute keys to other servers and is not a coordinated web-farm procedure.
+.EXAMPLE
+    $env:ResultUDF = ''
+    & 'C:\Scripts\TestRotate-IISMachineKey.ps1' -RotateKeys -KeyMode Remove -Force -Confirm:$false
+
+    Repeat a previously recorded rotation in an already approved maintenance window without prompting.
+    Force bypasses only the previous-rotation marker, never the safety checks. This is a real rotation.
+.EXAMPLE
+    $logPath = Join-Path $env:ProgramData ('IISKeyRotate\Logs\verify-' + [guid]::NewGuid().ToString('N') + '.jsonl')
+    $env:ResultUDF = ''
+    & 'C:\Scripts\TestRotate-IISMachineKey.ps1' -Force:$false -LogPath $logPath
+
+    Verify only and choose a unique log filename. The Logs directory must already exist with the required
+    private permissions, for example after a previous individual run with the default log.
+    An existing log is rejected rather than overwritten; an ordinary unrestricted folder is not accepted.
+.EXAMPLE
+    $result = & 'C:\Scripts\TestRotate-IISMachineKey.ps1' -PassThru -Force:$false
+    $result | Select-Object ComputerName, Status, Detail
+    $result.Verification.Checks | Format-Table -AutoSize
+
+    Collect a structured diagnostic result for automation without an automatic action log or a Datto UDF write.
+    Inspect Status rather than expecting a numeric process exit code in PassThru mode.
+.EXAMPLE
+    $logPath = Join-Path $env:ProgramData ('IISKeyRotate\Logs\rotate-' + [guid]::NewGuid().ToString('N') + '.jsonl')
+    $result = & 'C:\Scripts\TestRotate-IISMachineKey.ps1' -RotateKeys -KeyMode Remove -Force:$false `
+        -PassThru -LogPath $logPath
+    $result | Select-Object Status, Detail, LogPath, Backup, Evidence
+    $result.BackupFiles | Format-Table SourcePath, BackupPath, SHA256 -AutoSize
+
+    After maintenance approval, collect a structured rotation result while explicitly retaining an action log.
+    The protected Logs parent directory must already exist. Confirmation still applies.
+    If blocked, backups/evidence are not created; if unsuccessful, inspect the target before retrying.
+.EXAMPLE
+    $latestLog = Get-ChildItem -LiteralPath "$env:ProgramData\IISKeyRotate\Logs" -Filter '*.jsonl' -File |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if ($null -eq $latestLog) { throw 'No action log was found.' }
+    Get-Content -LiteralPath $latestLog.FullName | ForEach-Object { $_ | ConvertFrom-Json } |
+        Format-Table TimestampUTC, ComputerName, Action, Detail -Wrap
+
+    Read the newest individual JSONL log on the executing server without changing it.
+    If multiple operators run the script, use the exact Action log path printed for your execution instead.
+.EXAMPLE
+    @(
+        [pscustomobject]@{ ComputerName = 'srv-iis2016.contoso.local' }
+        [pscustomobject]@{ ComputerName = 'srv-iis2019.contoso.local' }
+    ) | Export-Csv -LiteralPath 'C:\Scripts\servers.csv' -NoTypeInformation -Encoding UTF8
+    $results = & 'C:\Scripts\TestRotate-IISMachineKey.ps1' -CsvPath 'C:\Scripts\servers.csv' `
+        -Authentication Kerberos -OutputCsv 'C:\Scripts\verification.csv'
+    $results | Select-Object ComputerName, Status, Detail
+
+    Create an example CSV and verify targets sequentially in a domain; use new CSV/report paths to avoid
+    overwriting files you want to retain. Parent directories must exist. No rotation or individual target logs.
+    The summary is local to the initiating computer. Kerberos requires suitable domain names and connectivity.
+.EXAMPLE
+    & 'C:\Scripts\TestRotate-IISMachineKey.ps1' -CsvPath 'C:\Scripts\servers.csv' -RotateKeys -WhatIf
+
+    Preview batch intent without reading/contacting targets, creating summaries or changing any keys.
+    This does not verify CSV contents, WinRM connectivity or target prerequisites.
+.EXAMPLE
+    $results = & 'C:\Scripts\TestRotate-IISMachineKey.ps1' -CsvPath 'C:\Scripts\servers.csv' `
+        -Credential (Get-Credential) -UseSSL -RotateKeys -KeyMode Remove `
+        -OutputCsv 'C:\Scripts\rotation-remove.csv'
+    $results | Select-Object ComputerName, Status, Detail, Backup, Evidence
+    $results | Where-Object { $_.Status -in 'FAILED', 'BLOCKED', 'ERROR' } |
+        Select-Object ComputerName, Status, Detail
+
+    After approval, confirm once and rotate only eligible targets over correctly configured HTTPS WinRM.
+    Certificate validation remains enabled. Backups and encrypted evidence stay on each target.
+    Review every status; no individual JSONL logs are created by CSV mode, and failed targets are not retried.
+.EXAMPLE
+    Invoke-Command -ComputerName 'srv-iis2016.contoso.local' -Authentication Kerberos `
+        -FilePath 'C:\Scripts\TestRotate-IISMachineKey.ps1'
+
+    Verify a single remote server using the local script file; no prior script copy to the target is required.
+    With no RotateKeys argument this never rotates. The default action log is created on the remote server.
+    Review the remote ResultUDF environment setting if the optional Datto write must be disabled.
 .PARAMETER CsvPath
     Local CSV with a ComputerName column. Enables sequential remote mode.
 .PARAMETER Credential
@@ -130,6 +259,7 @@
     Use HTTPS for WinRM; certificate validation remains enabled.
 .PARAMETER OutputCsv
     Optional local output summary. Parent directory must exist; input and script cannot be overwritten.
+    An existing output file can be replaced. Does not download remote backups/evidence or create action logs.
 .PARAMETER RotateKeys
     Explicitly enable rotation after verification. Without this switch both local and CSV modes report only.
     Apply is a compatibility alias; environment variables cannot authorize rotation.
@@ -140,13 +270,15 @@
 .PARAMETER LogPath
     Optional new action-log file for local mode. Default: a unique protected ProgramData log.
     Custom parent directory must already satisfy the documented private permissions.
+    Existing files are rejected. Can be combined with PassThru; cannot be combined with CsvPath.
 .PARAMETER PassThru
     Local mode: emit only the structured result without the interactive inventory prompt or a Datto UDF write.
     Suppresses the automatic action log unless LogPath is supplied. RotateKeys still honors Confirm and WhatIf.
 .PARAMETER Confirm
-    Control the batch rotation confirmation. Suppress only after obtaining maintenance approval.
+    Control local or batch rotation confirmation. Suppress only after obtaining maintenance approval.
 .PARAMETER WhatIf
     With RotateKeys, describe the operation without rotating; CSV mode does not contact targets.
+    Returns before verification, action-log creation or backups. Does not test whether prerequisites pass.
 #>
 
 [CmdletBinding(DefaultParameterSetName = 'Local', SupportsShouldProcess = $true, ConfirmImpact = 'High')]
@@ -191,7 +323,7 @@ function Get-ServerProfile {
     param([int]$Build)
     # .NET 3.5 file floors are OS-specific; .NET 4.x is selected from the installed Release.
     switch ($Build) {
-        14393 { @{ Name = 'Server 2016'; UBR = 9784; MinRelease = 394802; MaxRelease = 533320; Net2MSRC = '2.0.50727.8990'; Net2VEX = '2.0.50727.9077'; Hotpatch = @() } }
+        14393 { @{ Name = 'Server 2016'; UBR = 9784; MinRelease = 394802; MaxRelease = 533320; Net2MSRC = '2.0.50727.8990'; Net2VEX = '2.0.50727.8990'; Hotpatch = @() } }
         17763 { @{ Name = 'Server 2019'; UBR = 9623; MinRelease = 461808; MaxRelease = 533320; Net2MSRC = '2.0.50727.9077'; Net2VEX = '2.0.50727.9077'; Hotpatch = @() } }
         20348 { @{ Name = 'Server 2022'; UBR = 6016; MinRelease = 528040; MaxRelease = $null; Net2MSRC = '2.0.50727.9192'; Net2VEX = '2.0.50727.9192'; Hotpatch = @() } }
         26100 { @{ Name = 'Server 2025'; UBR = 34029; MinRelease = 533320; MaxRelease = $null; Net2MSRC = '2.0.50727.9192'; Net2VEX = '2.0.50727.9192'; Hotpatch = @('KB5134633', 'KB5143439', 'KB5143588') } }
