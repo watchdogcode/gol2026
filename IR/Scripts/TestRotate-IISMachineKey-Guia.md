@@ -10,24 +10,24 @@ Esta guía describe el comportamiento del código actual. No es una certificaci�
 
 ## Contenido
 
-1. Propósito y alcance.
-2. Requisitos de ejecución.
-3. Validaciones por sistema operativo.
-4. Reinicios pendientes.
-5. Flujo de ejecución.
-6. Modos Remove y Replace.
-7. Parámetros.
-8. Variables de entorno.
-9. Ejecución local.
-10. Ejecución individual remota.
-11. Ejecución masiva por CSV.
-12. Respaldos y evidencia.
-13. Logs de acciones.
-14. Resultados y códigos de salida.
-15. Solución de problemas.
-16. Recuperación y limitaciones.
-17. Lista de comprobación.
-18. Referencia técnica y fuentes.
+1. [Propósito y alcance](#1-propósito-y-alcance).
+2. [Requisitos de ejecución](#2-requisitos-de-ejecución).
+3. [Validaciones por sistema operativo](#3-validaciones-por-sistema-operativo).
+4. [Reinicios pendientes](#4-reinicios-pendientes).
+5. [Flujo de ejecución](#5-flujo-de-ejecución).
+6. [Modos de rotación](#6-modos-de-rotación).
+7. [Parámetros](#7-parámetros).
+8. [Variables de entorno y marcador](#8-variables-de-entorno-y-marcador).
+9. [Ejecución local](#9-ejecución-local).
+10. [Ejecución individual remota](#10-ejecución-individual-remota).
+11. [Ejecución masiva por CSV](#11-ejecución-masiva-por-csv).
+12. [Respaldos y evidencia de originales](#12-respaldos-y-evidencia-de-originales).
+13. [Log individual](#13-log-individual).
+14. [Resultados y códigos de salida](#14-resultados-y-códigos-de-salida).
+15. [Solución de problemas](#15-solución-de-problemas).
+16. [Recuperación, riesgos y límites](#16-recuperación-riesgos-y-límites).
+17. [Lista de comprobación de operación](#17-lista-de-comprobación-de-operación).
+18. [Referencia técnica y fuentes](#18-referencia-técnica-y-fuentes).
 
 ## 1. Propósito y alcance
 
